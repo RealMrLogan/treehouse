@@ -54,12 +54,22 @@ wait_for_boot() {
   adb shell input keyevent KEYCODE_WAKEUP
 }
 
+# Just after its first start, Android says that there are accounts until it has finished loading them.
+become_owner() {
+  for _ in $(seq 12); do
+    adb shell dpm set-device-owner $app/.AdminReceiver && return
+    sleep 10
+  done
+  adb shell dumpsys account | head -20
+  fail "Android refused to make Treehouse the device owner"
+}
+
 adb shell locksettings set-disabled true
 adb shell svc power stayon true
 adb shell wm size 1200x1920
 adb shell wm density 224
 adb install "$current"
-adb shell dpm set-device-owner $app/.AdminReceiver
+become_owner
 open
 enter_pin
 tap "Enter the new PIN again" # Waits for the second question.
