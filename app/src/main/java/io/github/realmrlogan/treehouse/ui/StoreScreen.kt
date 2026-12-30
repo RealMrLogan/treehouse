@@ -2,269 +2,305 @@ package io.github.realmrlogan.treehouse.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.drawable.Drawable
-import android.text.Editable
-import android.text.InputType
-import android.text.TextWatcher
+import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.inputmethod.EditorInfo
-import android.widget.AbsListView
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
+import android.view.WindowInsets
 import android.widget.BaseAdapter
 import android.widget.Button
-import android.widget.CheckedTextView
-import android.widget.EditText
 import android.widget.GridView
-import android.widget.ImageView
+import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.ListView
-import android.widget.Spinner
+import android.widget.ScrollView
 import android.widget.TextView
 import io.github.realmrlogan.treehouse.R
+import io.github.realmrlogan.treehouse.device.Connection
+import io.github.realmrlogan.treehouse.rules.Accent
+import io.github.realmrlogan.treehouse.rules.Font
 import io.github.realmrlogan.treehouse.rules.StoreApp
-
-/** A page of store apps with a search and a choice of category. */
-@SuppressLint("ViewConstructor") // Never created from a layout file.
-abstract class StorePage(context: Context, title: Int, back: () -> Unit) : LinearLayout(context) {
-    private var all = emptyList<StoreApp>()
-    private var loaded: Int = R.string.store_loading
-
-    /** The apps that match the search and the category. */
-    protected var shown = emptyList<StoreApp>()
-        private set
-
-    private val message = TextView(context).apply {
-        textSize = 20f
-        gravity = Gravity.CENTER
-        setPadding(dp(24), dp(24), dp(24), dp(24))
-    }
-    private val search = EditText(context).apply {
-        setHint(R.string.store_search)
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        isSingleLine = true
-        addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(text: CharSequence, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(text: CharSequence, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(text: Editable) = filter()
-        })
-    }
-    private val categories = ArrayAdapter<String>(context, android.R.layout.simple_spinner_item).apply {
-        setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        add(context.getString(R.string.store_all))
-    }
-    private val category = Spinner(context).apply {
-        adapter = categories
-        onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(list: AdapterView<*>, item: View?, position: Int, id: Long) = filter()
-            override fun onNothingSelected(list: AdapterView<*>) = Unit
-        }
-    }
-    private val filters = LinearLayout(context).apply {
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(16), 0, dp(16), 0)
-        addView(search, LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(category, LayoutParams(0, dp(48), 1f))
-        // Otherwise the search takes the focus and opens the keyboard.
-        isFocusableInTouchMode = true
-    }
-    protected abstract val list: AbsListView
-    protected abstract val rows: BaseAdapter
-
-    init {
-        orientation = VERTICAL
-        fitsSystemWindows = true
-        addView(LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            addView(TextView(context).apply {
-                setText(title)
-                textSize = 28f
-            }, LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-                setText(R.string.back)
-                setOnClickListener { back() }
-            })
-        }, MATCH_PARENT, WRAP_CONTENT)
-        addView(filters, MATCH_PARENT, WRAP_CONTENT)
-    }
-
-    /** Has to be called once by the page itself, when its list exists. */
-    protected fun addList() {
-        list.adapter = rows
-        addView(message, MATCH_PARENT, WRAP_CONTENT)
-        addView(list, LayoutParams(MATCH_PARENT, 0, 1f))
-        filter()
-    }
-
-    /** Null means that there was no answer, now or before. */
-    fun show(apps: List<StoreApp>?) {
-        all = apps.orEmpty()
-        loaded = if (apps == null) R.string.store_no_answer else R.string.store_empty
-        val chosen = category.selectedItem
-        val names = listOf(context.getString(R.string.store_all)) + StoreApp.categories(all)
-        categories.clear()
-        categories.addAll(names)
-        category.setSelection(names.indexOf(chosen).coerceAtLeast(0))
-        filter()
-    }
-
-    private fun filter() {
-        val chosen = if (category.selectedItemPosition > 0) category.selectedItem as String else null
-        shown = all.filter { it.matches(search.text.toString(), chosen) }
-        filters.visibility = if (all.isEmpty()) GONE else VISIBLE
-        message.setText(if (all.isEmpty()) loaded else R.string.store_nothing)
-        message.visibility = if (shown.isEmpty()) VISIBLE else GONE
-        refresh()
-    }
-
-    /** Asks again what each app should say. */
-    open fun refresh() = rows.notifyDataSetChanged()
-
-    protected abstract inner class Rows : BaseAdapter() {
-        override fun getCount() = shown.size
-        override fun getItem(position: Int) = shown[position]
-        override fun getItemId(position: Int) = position.toLong()
-    }
-}
+import io.github.realmrlogan.treehouse.rules.StorePlace
+import io.github.realmrlogan.treehouse.rules.StoreShelves
 
 /** Where a user gets the apps that an admin approved, without the PIN. */
 @SuppressLint("ViewConstructor") // Never created from a layout file.
 class StoreScreen(
     context: Context,
+    accent: Accent,
     icons: Icons,
+    private val state: (StoreApp, isOnline: Boolean) -> StoreState,
+    private val act: (StoreApp) -> Unit,
     back: () -> Unit,
-    status: (StoreApp) -> String,
-    tap: (StoreApp) -> Unit,
-) : StorePage(context, R.string.store, back) {
-    override val list = tileGrid(context).apply { setOnItemClickListener { _, _, position, _ -> tap(shown[position]) } }
-    override val rows = object : Rows() {
+) : LinearLayout(context) {
+    private val accentColor = accent.color
+    private val widthDp = resources.configuration.screenWidthDp
+    private val hasSideMenu = !isPhone && widthDp >= 720
+    private val contentWidthDp = if (hasSideMenu) widthDp - 240 else widthDp
+    private val textSize = if (isPhone) 16f else 19f
+
+    private var shelves: StoreShelves? = null
+    private var place: StorePlace = StorePlace.Browse
+    private var isOnline = true
+    private var connection: Connection? = null
+
+    /** Null until the catalog was read, and while there is none. */
+    private var message: Int? = R.string.store_loading
+
+    private val menu = LinearLayout(context).apply { orientation = if (hasSideMenu) VERTICAL else HORIZONTAL }
+    private val search = searchField(R.string.store_search, Colors.CONTROL, Color.WHITE, textSize + 1) { render() }
+    private val offline = text(textSize, 400).apply {
+        setText(R.string.store_no_wifi)
+        background = rounded(Colors.CONTROL, dp(18))
+        setPadding(dp(20), dp(12), dp(20), dp(12))
+        accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val head = text(if (isPhone) 21f else 25f, 600).apply {
+        isAccessibilityHeading = true
+        minHeight = dp(44)
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    private val notice = text(textSize + 1, 400).apply { setTextColor(Colors.QUIET_TEXT) }
+
+    private val tiles = mutableListOf<StoreCard>()
+    private val newTile = { StoreTile(context, icons, accentColor, act).also(tiles::add) }
+    private val browse = LinearLayout(context).apply {
+        orientation = VERTICAL
+        setPadding(0, 0, 0, dp(28))
+    }
+    private val browseScroll = ScrollView(context).apply {
+        isVerticalScrollBarEnabled = false
+        addView(browse)
+    }
+
+    private var listed = emptyList<StoreApp>()
+    private val rows = object : BaseAdapter() {
+        override fun getCount() = listed.size
+        override fun getItem(position: Int) = listed[position]
+        override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, old: View?, parent: ViewGroup): View {
-            val app = shown[position]
-            val tile = old as? Tile ?: Tile(parent.context)
-            icons.load(tile, app) { tile.show(it, app.name, status(app)) }
-            return tile
-        }
-    }
-
-    init {
-        addList()
-    }
-}
-
-/** Where an admin ticks the apps that users may get. */
-@SuppressLint("ViewConstructor") // Never created from a layout file.
-class StoreApprovalScreen(
-    context: Context,
-    icons: Icons,
-    back: () -> Unit,
-    private val approved: () -> Set<String>,
-    private val approve: (Set<String>, Boolean) -> Unit,
-) : StorePage(context, R.string.admin_store, back) {
-    /** The approved apps, read once for all rows. */
-    private var ticked = approved()
-
-    private val everything = Button(context).apply {
-        setOnClickListener { change(shown.map { it.packageName }.toSet(), !allTicked()) }
-    }
-    override val list = ListView(context).apply {
-        setOnItemClickListener { _, _, position, _ ->
-            val name = shown[position].packageName
-            change(setOf(name), name !in ticked)
-        }
-    }
-    override val rows = object : Rows() {
-        override fun getView(position: Int, old: View?, parent: ViewGroup): View {
-            val app = shown[position]
-            val row = old as? CheckedTextView ?: CheckedTextView(context).apply {
-                textSize = 18f
-                maxLines = 3
-                minHeight = dp(72)
-                gravity = Gravity.CENTER_VERTICAL
-                compoundDrawablePadding = dp(16)
-                setPadding(dp(16), dp(8), dp(16), dp(8))
-                val style = context.obtainStyledAttributes(intArrayOf(android.R.attr.listChoiceIndicatorMultiple))
-                checkMarkDrawable = style.getDrawable(0)
-                style.recycle()
-            }
-            row.text = if (app.summary.isEmpty()) app.name else "${app.name}\n${app.summary}"
-            row.isChecked = app.packageName in ticked
-            icons.load(row, app) { icon ->
-                icon?.setBounds(0, 0, row.dp(48), row.dp(48))
-                row.setCompoundDrawablesRelative(icon, null, null, null)
-            }
+            val row = old as? StoreRow ?: StoreRow(context, icons, accentColor, act)
+            row.show(listed[position], stateOf(listed[position]))
             return row
         }
     }
-
-    init {
-        addView(TextView(context).apply {
-            setText(R.string.store_approval_text)
-            textSize = 16f
-            setPadding(dp(16), dp(4), dp(16), dp(4))
-        })
-        addView(everything, MATCH_PARENT, WRAP_CONTENT)
-        addList()
+    private val list = GridView(context).apply {
+        numColumns = (contentWidthDp / 330).coerceAtLeast(1)
+        horizontalSpacing = dp(12)
+        verticalSpacing = dp(12)
+        clipToPadding = false
+        isVerticalScrollBarEnabled = false
+        selector = rounded(Color.TRANSPARENT, 0)
+        setPadding(0, dp(4), 0, dp(28))
+        adapter = rows
     }
 
-    private fun allTicked() = shown.all { it.packageName in ticked }
+    init {
+        orientation = if (hasSideMenu) HORIZONTAL else VERTICAL
+        setBackgroundColor(Colors.BACKGROUND)
+        // Otherwise the search takes the focus and opens the keyboard.
+        isFocusableInTouchMode = true
+        val backButton = ImageButton(context).apply {
+            setImageResource(R.drawable.arrow_back)
+            background = rounded(Colors.CONTROL, dp(26))
+            contentDescription = context.getString(R.string.back)
+            setOnClickListener { back() }
+        }
+        if (hasSideMenu) {
+            addView(sideMenu(backButton), dp(240), MATCH_PARENT)
+            addView(content(search, side = dp(16), end = dp(32), top = dp(28)), LayoutParams(0, MATCH_PARENT, 1f))
+        } else {
+            val header = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(backButton, dp(52), dp(52))
+                addView(search, LayoutParams(0, dp(56), 1f).apply { marginStart = dp(12) })
+            }
+            addView(content(header, side = dp(16), end = dp(16), top = dp(16)), LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        render()
+    }
 
-    private fun change(names: Set<String>, on: Boolean) {
-        approve(names, on)
-        ticked = approved()
+    private fun sideMenu(backButton: View) = ScrollView(context).apply {
+        isVerticalScrollBarEnabled = false
+        addView(LinearLayout(context).apply {
+            orientation = VERTICAL
+            setPadding(dp(24), dp(28), dp(16), dp(20))
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, dp(16))
+                addView(backButton, dp(52), dp(52))
+                addView(text(32f, 600).apply {
+                    setText(R.string.store)
+                    setPadding(dp(16), 0, 0, 0)
+                })
+            })
+            addView(menu)
+        })
+    }
+
+    private fun content(header: View, side: Int, end: Int, top: Int) = LinearLayout(context).apply {
+        orientation = VERTICAL
+        setPadding(side, top, end, 0)
+        clipToPadding = false
+        val gap = dp(if (isPhone) 14 else 18)
+        addView(header, MATCH_PARENT, dp(56))
+        if (!hasSideMenu) {
+            addView(HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                setPadding(side, 0, end, 0)
+                addView(menu)
+            }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                // Scrolls all the way to the sides of the screen.
+                setMargins(-side, gap, -end, 0)
+            })
+        }
+        addView(offline, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = gap })
+        addView(head, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = gap })
+        addView(notice)
+        addView(browseScroll, LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = gap })
+        addView(list, LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        val types = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+        insets.getInsets(types).run { setPadding(left, top, right, bottom) }
+        return insets
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        connection = Connection(context) {
+            isOnline = it != Connection.State.NONE
+            refresh()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        connection?.close()
+    }
+
+    /** Null means that there was no answer, now or before. */
+    fun show(shelves: StoreShelves?) {
+        this.shelves = shelves
+        message = when {
+            shelves == null -> R.string.store_no_answer
+            shelves.isEmpty -> R.string.store_empty
+            else -> null
+        }
+        if (shelves != null && place !in shelves.places + StorePlace.New) place = StorePlace.Browse
+        render()
+    }
+
+    /** Asks again what can be done with each app. */
+    fun refresh() {
+        offline.visibility = if (isOnline) GONE else VISIBLE
+        tiles.forEach { it.refresh(::stateOf) }
+        rows.notifyDataSetChanged()
+    }
+
+    private fun stateOf(app: StoreApp) = state(app, isOnline)
+
+    private fun go(target: StorePlace) {
+        place = target
+        search.setText("")
+        search.clearFocus()
+        render()
+        browseScroll.scrollTo(0, 0)
+        list.setSelection(0)
+    }
+
+    private fun render() {
+        val now = shelves
+        val words = search.text.trim().toString()
+        val isBrowsing = words.isEmpty() && place == StorePlace.Browse
+        showMenu(if (words.isEmpty()) place else null)
+        fillBrowse(if (isBrowsing) now?.shelves(tilesInRow()).orEmpty() else emptyList())
+        listed = when {
+            now == null || isBrowsing -> emptyList()
+            words.isNotEmpty() -> now.search(words)
+            else -> now.at(place)
+        }
+        head.text = if (words.isEmpty()) title(place) else context.getString(R.string.store_results, words)
+        head.visibility = if (isBrowsing || message != null) GONE else VISIBLE
+        val text = message ?: if (isBrowsing || listed.isNotEmpty()) null else if (words.isEmpty()) R.string.store_none_here else R.string.store_nothing
+        notice.visibility = if (text == null) GONE else VISIBLE
+        text?.let(notice::setText)
+        browseScroll.visibility = if (isBrowsing && message == null) VISIBLE else GONE
+        list.visibility = if (isBrowsing || message != null) GONE else VISIBLE
         refresh()
     }
 
-    override fun refresh() {
-        super.refresh()
-        everything.visibility = if (shown.isEmpty()) GONE else VISIBLE
-        everything.text =
-            context.getString(if (allTicked()) R.string.store_untick_all else R.string.store_tick_all, shown.size)
-    }
-}
+    private fun tilesInRow() = contentWidthDp / if (isPhone) 115 else 155
 
-fun tileGrid(context: Context) = GridView(context).apply {
-    numColumns = GridView.AUTO_FIT
-    columnWidth = dp(if (isPhone) 104 else 168)
-    stretchMode = GridView.STRETCH_COLUMN_WIDTH
-    verticalSpacing = dp(24)
-    setPadding(dp(8), dp(24), dp(8), dp(24))
-    clipToPadding = false
-}
-
-/** An app in a grid: its icon, its name and, in the store, what tapping it does. */
-@SuppressLint("ViewConstructor") // Never created from a layout file.
-class Tile(context: Context) : LinearLayout(context) {
-    private val icon = ImageView(context)
-    private val name = label(if (isPhone) 14f else 18f)
-    private val status = label(if (isPhone) 12f else 16f)
-
-    init {
-        orientation = VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(dp(8), dp(12), dp(8), dp(12))
-        val size = dp(if (isPhone) 64 else 104)
-        addView(icon, size, size)
-        addView(name)
-        addView(status)
+    private fun showMenu(current: StorePlace?) {
+        menu.removeAllViews()
+        val places = shelves?.takeUnless { it.isEmpty }?.places.orEmpty()
+        places.forEach { target ->
+            menu.addView(Button(context).apply {
+                text = title(target)
+                isAllCaps = false
+                stateListAnimator = null
+                isSelected = target == current
+                textSize = this@StoreScreen.textSize
+                typeface = context.typeface(Font.CLEAN, 500)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(14), 0, dp(14), 0)
+                val color = if (isSelected) Colors.QUIET_BUTTON else Color.TRANSPARENT
+                background = rounded(color, dp(if (hasSideMenu) 16 else 24))
+                setOnClickListener { go(target) }
+            }, LayoutParams(if (hasSideMenu) MATCH_PARENT else WRAP_CONTENT, dp(50)).apply {
+                if (hasSideMenu) bottomMargin = dp(4) else marginEnd = dp(6)
+            })
+        }
     }
 
-    fun show(picture: Drawable?, title: String, state: String? = null) {
-        icon.setImageDrawable(picture)
-        name.text = title
-        status.text = state
-        status.visibility = if (state == null) GONE else VISIBLE
+    private fun fillBrowse(shelves: List<StoreShelves.Shelf>) {
+        browse.removeAllViews()
+        tiles.clear()
+        shelves.forEach { shelf ->
+            browse.addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(text(if (isPhone) 21f else 25f, 600).apply {
+                    text = title(shelf.place)
+                    isAccessibilityHeading = true
+                }, LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(text(textSize - 1, 600).apply {
+                    setText(R.string.store_see_all)
+                    setTextColor(accentColor)
+                    gravity = Gravity.CENTER
+                    contentDescription = context.getString(R.string.store_see_all_in, title(shelf.place))
+                    setPadding(dp(8), 0, dp(4), 0)
+                    setOnClickListener { go(shelf.place) }
+                }, WRAP_CONTENT, dp(48))
+            })
+            browse.addView(LinearLayout(context).apply {
+                setPadding(0, dp(8), 0, dp(if (isPhone) 14 else 20))
+                for (i in 0 until tilesInRow()) {
+                    val cell = shelf.apps.getOrNull(i)?.let { app -> newTile().also { it.show(app, stateOf(app)) } }
+                    addView(cell ?: View(context), LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(14) })
+                }
+            })
+        }
     }
 
-    private fun label(size: Float) = TextView(context).apply {
+    private fun title(place: StorePlace) = when (place) {
+        StorePlace.Browse -> context.getString(R.string.store_browse)
+        StorePlace.Mine -> context.getString(R.string.store_mine)
+        StorePlace.All -> context.getString(R.string.store_all_apps)
+        StorePlace.New -> context.getString(R.string.store_new)
+        is StorePlace.Category -> place.name
+    }
+
+    private fun text(size: Float, weight: Int) = TextView(context).apply {
         textSize = size
-        maxLines = 2
-        gravity = Gravity.CENTER
-        setPadding(0, dp(8), 0, 0)
+        setTextColor(Color.WHITE)
+        typeface = context.typeface(Font.CLEAN, weight)
     }
 }

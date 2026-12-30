@@ -17,6 +17,7 @@ import io.github.realmrlogan.treehouse.device.App
 import io.github.realmrlogan.treehouse.rules.HomeLayout
 import io.github.realmrlogan.treehouse.rules.Look
 import io.github.realmrlogan.treehouse.rules.StoreApp
+import io.github.realmrlogan.treehouse.rules.StoreShelves
 import io.github.realmrlogan.treehouse.ui.CustomizeScreen
 import io.github.realmrlogan.treehouse.ui.HomeItem
 import io.github.realmrlogan.treehouse.ui.HomeScreen
@@ -26,6 +27,7 @@ import io.github.realmrlogan.treehouse.ui.PinPages
 import io.github.realmrlogan.treehouse.ui.StoreApprovalScreen
 import io.github.realmrlogan.treehouse.ui.StoreDownloads
 import io.github.realmrlogan.treehouse.ui.StoreScreen
+import io.github.realmrlogan.treehouse.ui.StoreState
 import io.github.realmrlogan.treehouse.ui.Wallpaper
 import io.github.realmrlogan.treehouse.ui.button
 import io.github.realmrlogan.treehouse.ui.dp
@@ -209,26 +211,38 @@ class MainActivity : Activity() {
     }
 
     private fun showStore() {
-        val screen = StoreScreen(this, icons, back = ::showHome, status = ::storeStatus) { app ->
-            if (treehouse.installer.installedVersion(app.packageName) == null) {
-                downloads.start(app)
-            } else {
-                treehouse.apps.open(app.packageName)
-            }
-        }
+        val screen = StoreScreen(this, settings.look.accent, icons, ::storeState, ::getOrOpen, back = ::showHome)
         show(screen, back = ::showHome)
+        onTurn = ::showStore
         onStoreChange = screen::refresh
-        loadStore(screen) { apps -> screen.show(apps?.filter { it.packageName in settings.approved }) }
+        loadStore(screen) { apps ->
+            screen.show(
+                apps?.let { all ->
+                    StoreShelves(
+                        all.filter { it.packageName in settings.approved },
+                        isMine = { isInstalled(it) || downloads.state(it.packageName) != null },
+                        isNew = { settings.isNewlyApproved(it.packageName) && !isInstalled(it) },
+                    )
+                },
+            )
+        }
     }
 
-    private fun storeStatus(app: StoreApp) = when (val state = downloads.state(app.packageName)) {
-        null -> getString(
-            if (treehouse.installer.installedVersion(app.packageName) == null) R.string.store_get else R.string.store_open,
-        )
-        StoreDownloads.State.Waiting -> getString(R.string.store_waiting)
-        is StoreDownloads.State.Downloading -> getString(R.string.store_getting, state.percent)
-        StoreDownloads.State.Installing -> getString(R.string.store_installing)
-        StoreDownloads.State.Failed -> getString(R.string.store_failed)
+    private fun isInstalled(app: StoreApp) = treehouse.installer.installedVersion(app.packageName) != null
+
+    private fun getOrOpen(app: StoreApp) =
+        if (isInstalled(app)) treehouse.apps.open(app.packageName) else downloads.start(app)
+
+    private fun storeState(app: StoreApp, isOnline: Boolean) = when (val state = downloads.state(app.packageName)) {
+        StoreDownloads.State.Waiting -> StoreState.Busy(null)
+        is StoreDownloads.State.Downloading -> StoreState.Busy(state.percent)
+        StoreDownloads.State.Installing -> StoreState.Busy(100)
+        else -> when {
+            isInstalled(app) -> StoreState.Open
+            !isOnline -> StoreState.Offline
+            state == StoreDownloads.State.Failed -> StoreState.Failed
+            else -> StoreState.Get
+        }
     }
 
     /** Shows the last catalog at once, then the current one. Null means that there is neither. */

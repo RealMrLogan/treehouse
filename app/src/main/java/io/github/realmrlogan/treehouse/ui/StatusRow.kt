@@ -9,12 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.BatteryManager
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -23,6 +18,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.realmrlogan.treehouse.R
+import io.github.realmrlogan.treehouse.device.Connection
 
 /** The Wi-Fi, the battery and the way to the admin settings. Lock mode hides Android's own status bar. */
 @SuppressLint("ViewConstructor") // Never created from a layout file.
@@ -35,17 +31,11 @@ class StatusRow(context: Context, typeface: Typeface, admin: () -> Unit) : Linea
         textSize = this@StatusRow.textSize
         this.typeface = typeface
     }
-    private val connections = context.getSystemService(ConnectivityManager::class.java)
 
     private val batteryChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = showBattery(intent)
     }
-    private val networkChanged = object : ConnectivityManager.NetworkCallback() {
-        override fun onCapabilitiesChanged(network: Network, now: NetworkCapabilities) =
-            showWifi(now.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))
-
-        override fun onLost(network: Network) = showWifi(false)
-    }
+    private var connection: Connection? = null
 
     init {
         gravity = Gravity.CENTER_VERTICAL
@@ -73,13 +63,13 @@ class StatusRow(context: Context, typeface: Typeface, admin: () -> Unit) : Linea
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         context.registerReceiver(batteryChanged, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let(::showBattery)
-        connections.registerDefaultNetworkCallback(networkChanged, Handler(Looper.getMainLooper()))
+        connection = Connection(context) { showWifi(it == Connection.State.WIFI) }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         context.unregisterReceiver(batteryChanged)
-        connections.unregisterNetworkCallback(networkChanged)
+        connection?.close()
     }
 
     private fun showWifi(on: Boolean) {

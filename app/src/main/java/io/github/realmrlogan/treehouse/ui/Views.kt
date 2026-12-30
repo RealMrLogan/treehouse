@@ -41,6 +41,7 @@ object Colors {
     const val PANEL = 0xFF172635.toInt()
     const val CONTROL = 0xFF22313F.toInt()
     const val CHOSEN_TAB = 0xFF3A5068.toInt()
+    const val QUIET_BUTTON = 0xFF2B4155.toInt()
     const val QUIET_TEXT = 0xFFC3D0DC.toInt()
 
     /** Behind text on a wallpaper. */

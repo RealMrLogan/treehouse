@@ -44,17 +44,15 @@
     <string name="store_no_answer">The store is not answering. Check the Wi-Fi and try again.</string>
     <string name="admin_store">Choose store apps</string>
     <string name="store_approval_text">Users can get the apps you tick from the Store without the PIN.</string>
-    <string name="store_search">Search</string>
+    <string name="store_search">Search apps</string>
     <string name="store_all">All categories</string>
-    <string name="store_nothing">No apps match.</string>
+    <string name="store_nothing">Nothing here by that name. An admin can add more apps.</string>
     <string name="store_tick_all">Tick all shown (%1$d)</string>
     <string name="store_untick_all">Untick all shown (%1$d)</string>
     <string name="store_get">Get</string>
     <string name="store_open">Open</string>
-    <string name="store_waiting">Waiting…</string>
-    <string name="store_getting">Getting it… %1$d%%</string>
-    <string name="store_installing">Almost ready…</string>
-    <string name="store_failed">That did not work. Tap to try again.</string>
+    <string name="store_waiting">Waiting</string>
+    <string name="store_failed">Try again</string>
     <string name="customize">Customize</string>
     <string name="look_wallpaper">Wallpaper</string>
     <string name="look_style">Style</string>
@@ -118,4 +116,15 @@
     <string name="dock_pill">Pill</string>
     <string name="dock_bar">Bar</string>
     <string name="dock_clear">Clear</string>
+    <string name="percent">%1$d%%</string>
+    <string name="store_browse">Browse</string>
+    <string name="store_mine">My apps</string>
+    <string name="store_all_apps">All apps</string>
+    <string name="store_new">New</string>
+    <string name="store_see_all">See all</string>
+    <string name="store_see_all_in">See all in %1$s</string>
+    <string name="store_results">Results for “%1$s”</string>
+    <string name="store_offline">Offline</string>
+    <string name="store_no_wifi">No connection. Apps you already have still work.</string>
+    <string name="store_none_here">Nothing here yet.</string>
 </resources>

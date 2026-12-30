@@ -38,7 +38,18 @@ class Settings(context: Context, private val clock: PinGate.Clock) : PinGate.Sto
     /** Package names of the apps an admin approved. */
     var approved: Set<String>
         get() = prefs.getStringSet("approved", null).orEmpty().toSet()
-        set(value) = save { putStringSet("approved", value) }
+        set(value) {
+            val before = approved
+            save {
+                (before - value).forEach { remove(APPROVED_AT + it) }
+                (value - before).forEach { putLong(APPROVED_AT + it, System.currentTimeMillis()) }
+                putStringSet("approved", value)
+            }
+        }
+
+    /** True for two weeks after an admin approved the app. */
+    fun isNewlyApproved(packageName: String) =
+        System.currentTimeMillis() - prefs.getLong(APPROVED_AT + packageName, 0) < NEW_FOR
 
     var layout: HomeLayout
         get() = HomeLayout(
@@ -100,5 +111,7 @@ class Settings(context: Context, private val clock: PinGate.Clock) : PinGate.Sto
 
     private companion object {
         const val NEVER = -1
+        const val APPROVED_AT = "approved_at "
+        const val NEW_FOR = 14 * 24 * 3_600_000L
     }
 }

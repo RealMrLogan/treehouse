@@ -42,6 +42,8 @@ class AppCell(context: Context, val item: HomeItem, private val iconSize: Int, s
         val name = TextView(context).apply {
             text = item.name
             setTextColor(Color.WHITE)
+            // The name may lie on a bright part of the wallpaper.
+            setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), Colors.SHADE)
             gravity = Gravity.CENTER
             isSingleLine = true
             ellipsize = TextUtils.TruncateAt.END
