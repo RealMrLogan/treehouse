@@ -233,9 +233,8 @@ class PinPad(
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        addView(message)
-        addView(dots)
-        addView(keys)
+        // The default width would shrink all of these to the width of the Cancel button.
+        listOf(message, dots, keys).forEach { addView(it, WRAP_CONTENT, WRAP_CONTENT) }
         ('1'..'9').forEach(::digit)
         key(context.getString(R.string.delete)) { pin = pin.dropLast(1) }
         digit('0')

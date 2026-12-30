@@ -37,7 +37,11 @@ class PinGate(private val store: Store, private val clock: Clock) {
         store.wrongTries += 1
         store.lastWrongTry = clock.sinceBoot
         store.lastWrongBoot = clock.bootCount
-        if (!PinHash.matches(pin, hash)) return false
+        if (!PinHash.matches(pin, hash)) {
+            // The check takes a moment, and the wait should not run out during it.
+            store.lastWrongTry = clock.sinceBoot
+            return false
+        }
         store.wrongTries = 0
         return true
     }
