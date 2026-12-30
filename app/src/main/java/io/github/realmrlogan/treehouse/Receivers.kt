@@ -7,12 +7,17 @@ import android.content.Intent
 
 class AdminReceiver : DeviceAdminReceiver()
 
-/** Returns to kids mode after a restart, even if a parent had exited it. */
-class BootReceiver : BroadcastReceiver() {
+/** Returns to kids mode after a restart, even if a parent had exited it, and after Treehouse updated itself. */
+class ReturnReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val settings = Settings(context)
         val lock = Lock(context)
-        if (!lock.isOwner || Settings(context).hash == null) return
+        val wanted = when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED -> true
+            Intent.ACTION_MY_PACKAGE_REPLACED -> settings.kidsMode
+            else -> false
+        }
+        if (!wanted || !lock.isOwner || settings.hash == null) return
         lock.turnOn()
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -22,8 +27,8 @@ class BootReceiver : BroadcastReceiver() {
 class RecoveryReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val lock = Lock(context)
-        lock.turnOff()
         PinGate(Settings(context), DeviceClock(context)).clear()
+        lock.turnOff()
         lock.openNormalLauncher()
         resultData = "Kids mode is off and the PIN is cleared."
     }

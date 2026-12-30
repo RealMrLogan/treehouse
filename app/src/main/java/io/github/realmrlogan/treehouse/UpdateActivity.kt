@@ -1,13 +1,11 @@
 package io.github.realmrlogan.treehouse
 
 import android.app.Activity
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
@@ -71,14 +69,16 @@ class UpdateActivity : Activity() {
         try {
             contentResolver.openInputStream(source)?.use { input -> copy.outputStream().use(input::copyTo) }
                 ?: throw IOException("Nothing to read")
-            val update = packageManager.getPackageArchiveInfo(copy.path, PackageManager.PackageInfoFlags.of(0))
-            val name = update?.packageName
-            if (!mayUpdate(name, update?.longVersionCode, versionOf(name), Settings(this).approved)) {
+            val installer = Installer(this)
+            val update = installer.read(copy)
+            val name = update?.first
+            val current = name?.let(installer::installedVersion)
+            if (name == null || !Installer.mayUpdate(name, update.second, current, Settings(this).approved)) {
                 Log.w(TAG, "Refused an update of $name")
                 return runOnUiThread(::fail)
             }
             updating = name
-            commit(name!!, copy)
+            installer.install(name, copy, ACTION_INSTALLED)
         } catch (e: IOException) {
             Log.w(TAG, "Could not read the update", e)
             runOnUiThread(::fail)
@@ -87,33 +87,6 @@ class UpdateActivity : Activity() {
             runOnUiThread(::fail)
         } finally {
             copy.delete()
-        }
-    }
-
-    private fun versionOf(name: String?): Long? = try {
-        name?.let { packageManager.getPackageInfo(it, PackageManager.PackageInfoFlags.of(0)).longVersionCode }
-    } catch (_: PackageManager.NameNotFoundException) {
-        null
-    }
-
-    private fun commit(name: String, file: File) {
-        val installer = packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(name)
-        val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("update", 0, file.length()).use { output ->
-                file.inputStream().use { it.copyTo(output) }
-                session.fsync(output)
-            }
-            // Mutable, because Android adds the result to it.
-            val result = PendingIntent.getBroadcast(
-                this,
-                id,
-                Intent(ACTION_INSTALLED).setPackage(packageName),
-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            session.commit(result.intentSender)
         }
     }
 
@@ -126,10 +99,5 @@ class UpdateActivity : Activity() {
     companion object {
         private const val TAG = "Treehouse"
         private const val ACTION_INSTALLED = "io.github.realmrlogan.treehouse.INSTALLED"
-
-        /** Android itself checks that the update is signed with the same key as the installed app. */
-        fun mayUpdate(name: String?, version: Long?, installedVersion: Long?, approved: Set<String>) =
-            name != null && name in approved &&
-                version != null && installedVersion != null && version > installedVersion
     }
 }

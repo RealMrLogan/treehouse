@@ -9,6 +9,7 @@ import android.provider.Settings.Global
 /** What Treehouse remembers. Every write reaches the disk before it returns, so pulling the power loses nothing. */
 class Settings(context: Context) : PinGate.Store {
     private val prefs = context.getSharedPreferences("treehouse", Context.MODE_PRIVATE)
+    private val clock = DeviceClock(context)
 
     override var hash: String?
         get() = prefs.getString("pin", null)
@@ -26,10 +27,13 @@ class Settings(context: Context) : PinGate.Store {
         get() = prefs.getInt("last_wrong_boot", 0)
         set(value) = save { putInt("last_wrong_boot", value) }
 
-    /** True while the tablet should be locked. False after a parent exits, until they return or the tablet restarts. */
+    /**
+     * True while the tablet should be locked. A parent's exit counts only until the next restart, because it is stored
+     * with the number of that boot.
+     */
     var kidsMode: Boolean
-        get() = prefs.getBoolean("kids_mode", false)
-        set(value) = save { putBoolean("kids_mode", value) }
+        get() = prefs.getInt("exit_boot", NEVER) != clock.bootCount
+        set(value) = save { putInt("exit_boot", if (value) NEVER else clock.bootCount) }
 
     /** Package names of the apps a parent approved. */
     var approved: Set<String>
@@ -41,6 +45,10 @@ class Settings(context: Context) : PinGate.Store {
         val editor = prefs.edit()
         editor.change()
         editor.commit()
+    }
+
+    private companion object {
+        const val NEVER = -1
     }
 }
 

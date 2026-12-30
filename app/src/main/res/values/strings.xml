@@ -30,4 +30,9 @@
     <string name="done">Done</string>
     <string name="update_running">Updating…</string>
     <string name="update_failed">The update did not work. Tap to go back.</string>
+    <string name="admin_update">Update Treehouse</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">Treehouse is up to date</string>
+    <string name="update_no_answer">No connection to GitHub</string>
+    <string name="version">Version %1$s</string>
 </resources>

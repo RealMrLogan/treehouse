@@ -24,13 +24,17 @@ class Lock(private val context: Context) {
     fun turnOn() {
         allowApproved()
         // Home brings a child back to Treehouse. The power menu stays, so the tablet can be switched off.
+        // Without the last one, an approved app could open any other app, such as the settings, on top of itself.
         policy.setLockTaskFeatures(
             admin,
-            DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS,
+            DevicePolicyManager.LOCK_TASK_FEATURE_HOME or
+                DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or
+                DevicePolicyManager.LOCK_TASK_FEATURE_BLOCK_ACTIVITY_START_IN_TASK,
         )
         makeHome(ComponentName(context, MainActivity::class.java))
         BLOCKED.forEach { policy.addUserRestriction(admin, it) }
         takeUpdates()
+        SelfUpdate.schedule(context)
         settings.kidsMode = true
     }
 
@@ -46,8 +50,10 @@ class Lock(private val context: Context) {
         policy.setLockTaskPackages(admin, emptyArray())
         BLOCKED.forEach { policy.clearUserRestriction(admin, it) }
         setUpdates(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
-        clearHome()
-        normalLauncher()?.let(::makeHome)
+        // Treehouse stays the first app after a restart, so a child never sees the normal launcher before the lock is back.
+        // Without a PIN there is nothing to lock, and the normal launcher takes over completely.
+        val home = if (settings.hash == null) normalLauncher() else ComponentName(context, MainActivity::class.java)
+        home?.let(::makeHome)
     }
 
     /** Gives up control of the tablet. Only a computer can set it up again. */

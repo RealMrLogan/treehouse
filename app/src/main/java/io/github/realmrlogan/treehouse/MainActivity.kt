@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     /** The Home button brings a child back from any screen. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         showFirstScreen()
     }
 
@@ -68,6 +69,8 @@ class MainActivity : Activity() {
         // Never lock the tablet before there is a PIN to unlock it.
         !gate.hasPin -> choosePin { enterKidsMode() }
         settings.kidsMode -> showKids()
+        // After an exit, the Home button passes through here on its way to the normal launcher.
+        intent.hasCategory(Intent.CATEGORY_HOME) -> lock.openNormalLauncher()
         else -> askPin(cancel = ::leave) { showAdmin() }
     }
 
@@ -135,8 +138,23 @@ class MainActivity : Activity() {
         button(R.string.admin_kids) { enterKidsMode() }
         button(R.string.admin_apps) { showApps() }
         button(R.string.admin_pin) { choosePin(cancel = ::showAdmin) { showAdmin() } }
+        button(R.string.admin_update) { update(it) }
         button(R.string.admin_exit) { leave() }
         button(R.string.admin_remove) { confirmRemove() }
+        text(getString(R.string.version, BuildConfig.VERSION_NAME))
+    }
+
+    private fun update(button: Button) {
+        button.isEnabled = false
+        button.setText(R.string.update_checking)
+        background.execute {
+            val message = when (SelfUpdate(this).run()) {
+                SelfUpdate.Result.LATEST -> R.string.update_latest
+                SelfUpdate.Result.INSTALLING -> R.string.update_running
+                SelfUpdate.Result.FAILED -> R.string.update_no_answer
+            }
+            runOnUiThread { button.setText(message) }
+        }
     }
 
     private fun confirmRemove() {
@@ -228,12 +246,12 @@ class MainActivity : Activity() {
         setPadding(dp(24), 0, dp(24), dp(24))
     })
 
-    private fun LinearLayout.button(label: Int, action: () -> Unit) = addView(Button(context).apply {
+    private fun LinearLayout.button(label: Int, action: (Button) -> Unit) = addView(Button(context).apply {
         setText(label)
         textSize = 18f
         minWidth = dp(320)
         minHeight = dp(64)
-        setOnClickListener { action() }
+        setOnClickListener { action(this) }
     })
 }
 
