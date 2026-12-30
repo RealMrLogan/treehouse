@@ -26,7 +26,6 @@ class CustomizeScreen(
     done: () -> Unit,
     private val changed: (Look) -> Unit,
 ) : LinearLayout(context) {
-    private val isWide = resources.configuration.run { screenWidthDp > screenHeightDp }
     private val tabs = lookTabs(isPhone, context::getString)
     private val textSize = if (isPhone) 15f else 18f
     private val space = dp(if (isPhone) 16 else 28)

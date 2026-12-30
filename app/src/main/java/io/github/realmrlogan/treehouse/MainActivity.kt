@@ -2,40 +2,33 @@ package io.github.realmrlogan.treehouse
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.LinearLayout
 import android.window.OnBackInvokedDispatcher
-import io.github.realmrlogan.treehouse.data.SelfUpdate
-import io.github.realmrlogan.treehouse.device.App
 import io.github.realmrlogan.treehouse.rules.HomeLayout
 import io.github.realmrlogan.treehouse.rules.Look
 import io.github.realmrlogan.treehouse.rules.StoreApp
 import io.github.realmrlogan.treehouse.rules.StoreShelves
+import io.github.realmrlogan.treehouse.ui.AdminTab
 import io.github.realmrlogan.treehouse.ui.CustomizeScreen
 import io.github.realmrlogan.treehouse.ui.HomeItem
 import io.github.realmrlogan.treehouse.ui.HomeScreen
 import io.github.realmrlogan.treehouse.ui.IconShaper
 import io.github.realmrlogan.treehouse.ui.Icons
+import io.github.realmrlogan.treehouse.ui.IdleTimer
 import io.github.realmrlogan.treehouse.ui.PinPages
-import io.github.realmrlogan.treehouse.ui.StoreApprovalScreen
+import io.github.realmrlogan.treehouse.ui.SetupScreen
 import io.github.realmrlogan.treehouse.ui.StoreDownloads
 import io.github.realmrlogan.treehouse.ui.StoreScreen
 import io.github.realmrlogan.treehouse.ui.StoreState
 import io.github.realmrlogan.treehouse.ui.Wallpaper
-import io.github.realmrlogan.treehouse.ui.button
-import io.github.realmrlogan.treehouse.ui.dp
-import io.github.realmrlogan.treehouse.ui.page
-import io.github.realmrlogan.treehouse.ui.text
-import io.github.realmrlogan.treehouse.ui.title
-import java.util.concurrent.Executor
+import io.github.realmrlogan.treehouse.ui.load
 import java.util.concurrent.Executors
+
+private const val ADMIN_MINUTES = 5
 
 /** Decides which screen is in front, and starts the lock. The screens themselves know nothing of each other. */
 class MainActivity : Activity() {
@@ -51,10 +44,15 @@ class MainActivity : Activity() {
     private lateinit var icons: Icons
     private lateinit var wallpaper: Wallpaper
     private lateinit var downloads: StoreDownloads
-    private val pin by lazy { PinPages(this, treehouse.gate, background, ::show) }
+    private val pin by lazy { PinPages(this, treehouse.gate, wallpaper, background, ::show) }
+    private val admin: AdminPages by lazy { AdminPages(this, treehouse, pin, icons, background, network, adminHost) }
 
     /** What the home screen showed last. It is there again at once, while the apps are read anew. */
     private var lastHome: Pair<Look, List<HomeItem>>? = null
+
+    /** True while an admin is in Android's settings and will come back. */
+    private var isInSettings = false
+    private val adminTimer = IdleTimer(ADMIN_MINUTES * 60_000L, ::closeAdmin)
 
     /** Runs when the back gesture is used. Each screen brings its own. */
     private var onBack: () -> Unit = {}
@@ -75,13 +73,25 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        showFirstScreen()
+        if (isInSettings) {
+            isInSettings = false
+            userMode.closeSettings()
+            admin.show(AdminTab.DEVICE)
+        } else {
+            showFirstScreen()
+        }
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        adminTimer.restart()
     }
 
     /** The Home button brings a user back from any screen. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        isInSettings = false
         showFirstScreen()
     }
 
@@ -98,12 +108,15 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        // Admin mode never stays open behind another app.
+        // Admin mode never stays open behind another app. Only the way back from the settings leads into it again.
+        val timer = isInSettings
         show(View(this)) {}
+        if (timer) adminTimer.start()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        adminTimer.stop()
         background.shutdown()
         network.shutdown()
         downloads.close()
@@ -114,6 +127,7 @@ class MainActivity : Activity() {
         onBack = back
         onStoreChange = {}
         onTurn = {}
+        adminTimer.stop()
         setContentView(screen)
     }
 
@@ -123,8 +137,8 @@ class MainActivity : Activity() {
         !treehouse.gate.hasPin -> pin.choose { enterUserMode() }
         settings.userMode -> showHome()
         // After an exit, the Home button passes through here on its way to the normal launcher.
-        intent.hasCategory(Intent.CATEGORY_HOME) -> lock.openNormalLauncher()
-        else -> pin.ask(cancel = ::leave) { showAdmin() }
+        intent.hasCategory(Intent.CATEGORY_HOME) -> openNormalLauncher()
+        else -> pin.ask(cancel = ::leave) { admin.show() }
     }
 
     private fun enterUserMode() {
@@ -140,17 +154,20 @@ class MainActivity : Activity() {
 
     private fun leave() {
         userMode.turnOff()
+        openNormalLauncher()
+    }
+
+    private fun openNormalLauncher() {
+        // Or the next tap on Treehouse's icon would still look like the Home button, and lead straight back.
+        intent = Intent(this, MainActivity::class.java)
         lock.openNormalLauncher()
     }
 
-    private fun showSetup() = show(
-        page(this) {
-            title(getString(R.string.setup_title))
-            text(getString(R.string.setup_text, lock.setupCommand))
-            button(R.string.setup_exit) { lock.openNormalLauncher() }
-        },
-        back = ::finish,
-    )
+    private fun showSetup() {
+        val screen = SetupScreen(this, lock.setupCommand) { lock.isOwner.also { if (it) showFirstScreen() } }
+        show(screen, back = ::finish)
+        onTurn = ::showSetup
+    }
 
     private fun showHome() {
         val screen = HomeScreen(this, settings.look, wallpaper, object : HomeScreen.Actions {
@@ -160,7 +177,7 @@ class MainActivity : Activity() {
                 else -> treehouse.apps.open(id)
             }
 
-            override fun admin() = pin.ask(cancel = ::showHome) { showAdmin() }
+            override fun admin() = pin.ask(cancel = ::showHome) { admin.show() }
 
             override fun moved(layout: HomeLayout) {
                 settings.layout = layout
@@ -251,83 +268,29 @@ class MainActivity : Activity() {
         network.load(screen, treehouse.store::apps, show)
     }
 
-    private fun showStoreApproval() {
-        val screen = StoreApprovalScreen(this, icons, back = ::showAdmin, { settings.approved }, userMode::approve)
-        show(screen, back = ::showAdmin)
-        loadStore(screen, screen::show)
-    }
-
-    private fun showApps() {
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val screen = page(this) {
-            title(getString(R.string.admin_apps))
-            text(getString(R.string.apps_text))
-            addView(list)
-            button(R.string.done) { showAdmin() }
+    private val adminHost: AdminPages.Host = object : AdminPages.Host {
+        override fun showAdminPage(page: View, tab: AdminTab) {
+            show(page, back = ::enterUserMode)
+            onTurn = { admin.show(tab) }
+            adminTimer.start()
         }
-        show(screen, back = ::showAdmin)
-        background.load(screen, treehouse.apps::installed) { apps -> apps.forEach { list.addView(approval(it)) } }
-    }
 
-    private fun approval(app: App) = CheckBox(this).apply {
-        text = app.name
-        textSize = 20f
-        minWidth = dp(320)
-        minHeight = dp(64)
-        compoundDrawablePadding = dp(16)
-        app.icon.setBounds(0, 0, dp(48), dp(48))
-        setCompoundDrawablesRelative(app.icon, null, null, null)
-        isChecked = app.packageName in settings.approved
-        setOnCheckedChangeListener { _, checked -> userMode.approve(setOf(app.packageName), checked) }
-    }
+        override fun loadStore(page: View, show: (List<StoreApp>?) -> Unit) = this@MainActivity.loadStore(page, show)
+        override fun enterUserMode() = this@MainActivity.enterUserMode()
+        override fun leave() = this@MainActivity.leave()
 
-    /** Runs [read] on this executor, and drops its result if [screen] is gone by then. */
-    private fun <T> Executor.load(screen: View, read: () -> T, show: (T) -> Unit) = execute {
-        val result = read()
-        runOnUiThread { if (screen.isAttachedToWindow) show(result) }
-    }
-
-    private fun showAdmin(): Unit = show(
-        page(this) {
-            title(getString(R.string.admin_title))
-            button(R.string.admin_back) { enterUserMode() }
-            button(R.string.admin_apps) { showApps() }
-            button(R.string.admin_store) { showStoreApproval() }
-            button(R.string.admin_pin) { pin.choose(cancel = ::showAdmin) { showAdmin() } }
-            button(R.string.admin_update) { update(it) }
-            button(R.string.admin_exit) { leave() }
-            button(R.string.admin_remove) { confirmRemove() }
-            text(getString(R.string.version, BuildConfig.VERSION_NAME))
-        },
-        back = ::enterUserMode,
-    )
-
-    private fun update(button: Button) {
-        button.isEnabled = false
-        button.setText(R.string.update_checking)
-        network.load(button, treehouse.selfUpdate::run) { result ->
-            button.setText(
-                when (result) {
-                    SelfUpdate.Result.LATEST -> R.string.update_latest
-                    SelfUpdate.Result.INSTALLING -> R.string.update_running
-                    SelfUpdate.Result.FAILED -> R.string.update_no_answer
-                },
-            )
+        override fun openWifi() {
+            isInSettings = true
+            userMode.allowSettings()
+            treehouse.apps.openWifiSettings()
         }
     }
 
-    private fun confirmRemove() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.remove_title)
-            .setMessage(R.string.remove_text)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.remove_confirm) { _, _ ->
-                pin.ask(cancel = ::showAdmin) {
-                    userMode.removeOwner()
-                    treehouse.gate.clear()
-                    lock.openNormalLauncher()
-                }
-            }
-            .show()
+    /** Closes admin mode after a while without a touch, even if the admin left it for Android's settings. */
+    private fun closeAdmin() {
+        if (!isInSettings) return enterUserMode()
+        isInSettings = false
+        userMode.closeSettings()
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

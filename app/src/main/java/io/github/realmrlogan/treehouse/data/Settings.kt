@@ -51,6 +51,16 @@ class Settings(context: Context, private val clock: PinGate.Clock) : PinGate.Sto
     fun isNewlyApproved(packageName: String) =
         System.currentTimeMillis() - prefs.getLong(APPROVED_AT + packageName, 0) < NEW_FOR
 
+    /** The apps that an admin has already seen in the list, or null before the first look at it. */
+    var seenApps: Set<String>?
+        get() = prefs.getStringSet("seen_apps", null)?.toSet()
+        set(value) = save { putStringSet("seen_apps", value) }
+
+    /** The loudest volume that users can choose, in percent. */
+    var volumeLimit: Int
+        get() = prefs.getInt("volume_limit", 100)
+        set(value) = save { putInt("volume_limit", value) }
+
     var layout: HomeLayout
         get() = HomeLayout(
             grid = items("home_grid") ?: HomeLayout.FIRST.grid,

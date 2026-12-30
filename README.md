@@ -21,9 +21,9 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
   [F-Droid](https://f-droid.org), GitHub releases and [Toybox](https://github.com/RealMrLogan/toybox) by category, checks
   every download against the catalog, and keeps the installed ones up to date while nobody uses the device.
 - Treehouse updates itself from its [releases](https://github.com/RealMrLogan/treehouse/releases) while nobody uses the
-  device, or when an admin taps "Update Treehouse".
-
-Still to come: Wi-Fi, volume and brightness in the admin settings.
+  device, or when an admin taps "Check now".
+- Admins choose the apps one by one or a whole category at once, limit the volume, set the brightness, open Android's Wi-Fi
+  settings and change the PIN. Admin mode closes by itself after five minutes without a touch.
 
 ## Set up a device
 
@@ -35,12 +35,11 @@ adb install treehouse-*.apk
 adb shell dpm set-device-owner io.github.realmrlogan.treehouse/.AdminReceiver
 ```
 
-Open Treehouse and choose an admin PIN. The device locks right after that. To choose the apps, tap Admin, enter the PIN,
-then tap "Choose apps".
+Open Treehouse and choose an admin PIN. The device locks right after that. To choose the apps, tap Admin and enter the PIN.
 
 ## Get back in
 
-- **With the PIN:** tap Admin, enter it, then tap "Exit to the normal launcher". After a restart, the device is locked again.
+- **With the PIN:** tap Admin, enter it, then tap "Device" and "Exit user mode". After a restart, the device is locked again.
 - **Without the PIN:** connect the device to a computer that it already trusts and run the command below. It ends user mode
   and clears the PIN. Other apps cannot do this.
 
@@ -69,10 +68,10 @@ A new category needs nothing more than its name.
 
 ## The code
 
-`rules` holds what Treehouse decides: PINs, updates, the store's search, the look and the order of the home screen. It is
-plain Kotlin and knows nothing of Android. `device` controls Android: the lock, the apps and installing. `data` stores and
-downloads. `ui` draws. `MainActivity` picks the screen, and `TreehouseApp` creates and connects the parts. A test fails if a
-layer uses one that it should not know.
+`rules` holds what Treehouse decides: PINs, updates, the store's search, the look and the order of the home screen. It
+is plain Kotlin and knows nothing of Android. `device` controls Android: the lock, the apps and installing. `data`
+stores and downloads. `ui` draws. `MainActivity` picks the screen, `AdminPages` does so behind the PIN, and
+`TreehouseApp` creates and connects the parts. A test fails if a layer uses one that it should not know.
 
 The fonts are under the SIL Open Font License. Their licenses are in `app/src/main/assets/licenses` and in every APK file.
 

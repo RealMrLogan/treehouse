@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Treehouse" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#2F6B41</item>
-        <item name="android:windowBackground">#EAF4EC</item>
+        <item name="android:colorAccent">#1C5A78</item>
+        <item name="android:windowBackground">#0E1A26</item>
     </style>
 </resources>

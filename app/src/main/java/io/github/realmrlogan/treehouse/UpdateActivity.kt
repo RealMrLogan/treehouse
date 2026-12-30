@@ -6,13 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import io.github.realmrlogan.treehouse.rules.Font
 import io.github.realmrlogan.treehouse.rules.mayUpdate
+import io.github.realmrlogan.treehouse.ui.Colors
+import io.github.realmrlogan.treehouse.ui.typeface
 import java.io.File
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -43,8 +47,11 @@ class UpdateActivity : Activity() {
         super.onCreate(savedInstanceState)
         message = TextView(this).apply {
             setText(R.string.update_running)
-            textSize = 24f
+            textSize = 28f
+            setTextColor(Color.WHITE)
+            typeface = context.typeface(Font.CLEAN, 600)
             gravity = Gravity.CENTER
+            setBackgroundColor(Colors.BACKGROUND)
         }
         setContentView(message)
         registerReceiver(installed, IntentFilter(ACTION_INSTALLED), RECEIVER_NOT_EXPORTED)

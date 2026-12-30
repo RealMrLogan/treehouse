@@ -14,6 +14,7 @@ class Lock(
     private val admin: ComponentName,
     private val home: ComponentName,
     private val updates: ComponentName,
+    private val apps: Apps,
 ) {
     private val policy = context.getSystemService(DevicePolicyManager::class.java)
 
@@ -39,8 +40,9 @@ class Lock(
     }
 
     /** Lets the approved apps open in user mode, and closes any other. */
-    fun allow(approved: Set<String>) {
-        policy.setLockTaskPackages(admin, (approved + context.packageName).toTypedArray())
+    fun allow(approved: Set<String>, withSettings: Boolean = false) {
+        val settings = if (withSettings) apps.settingsPackages() else emptySet()
+        policy.setLockTaskPackages(admin, (approved + settings + context.packageName).toTypedArray())
     }
 
     /**

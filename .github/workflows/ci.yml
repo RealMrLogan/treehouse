@@ -116,17 +116,14 @@ jobs:
           exit 1
       - name: Update, lock and unlock
         run: .github/scripts/check-lock.sh new/*.apk current/*.apk
-      - name: Take a picture of a failure
-        if: failure()
-        run: |
-          tail -40 emulator.log
-          timeout 60 adb exec-out screencap -p > screen.png || true
+      - if: failure()
+        run: tail -40 emulator.log
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
-          name: failed-check
+          name: screens
           path: |
-            screen.png
+            screens
             emulator.log
 
   release:

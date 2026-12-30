@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: check-lock.sh new.apk [current.apk]
 # Sets up a device as an admin would, updates it to the new version, and checks every way in and out.
+# Leaves pictures of the screens it passes in ./screens.
 set -euo pipefail
 
 new=$1
@@ -30,8 +31,11 @@ tap() {
     fi
     sleep 1
   done
+  picture failure
   fail "'$1' is not on the screen"
 }
+
+picture() { mkdir -p screens; adb exec-out screencap -p > "screens/$1.png" || true; }
 
 enter_pin() {
   tap "${pin:0:1}"
@@ -81,13 +85,52 @@ expect_lock LOCKED "after the update"
 open
 tap Admin
 enter_pin
-tap "Exit to the normal launcher"
+tap Device
+tap "Exit user mode"
 expect_lock NONE "after leaving with the PIN"
 
 adb reboot
 sleep 5
 wait_for_boot
 expect_lock LOCKED "after a restart"
+
+tap Admin
+enter_pin
+tap Device
+picture device
+tap "Exit user mode"
+expect_lock NONE "after leaving with the PIN again"
+open
+tap "Admin PIN" # Treehouse has to stay open, although the Home button started it.
+enter_pin
+tap Device
+tap "Stop locking"
+tap "Stop locking this device."
+tap "Stop locking"
+enter_pin
+expect_lock NONE "after giving up control"
+for _ in $(seq 30); do
+  owners=$(adb shell dpm list-owners)
+  [[ "$owners" == *$app* ]] || break
+  sleep 1
+done
+[[ "$owners" != *$app* ]] || fail "Treehouse still controls the device: $owners"
+
+# The first setup once more, now with the new version.
+open
+tap "Set up Treehouse"
+picture setup
+tap "I ran the command"
+tap "Treehouse is not in control yet.*"
+picture setup-too-early
+become_owner
+tap "I ran the command"
+tap "Choose an admin PIN"
+picture choose-pin
+enter_pin
+tap "Enter the new PIN again"
+enter_pin
+expect_lock LOCKED "after setting it up again"
 
 adb shell am broadcast --include-stopped-packages -n $app/.RecoveryReceiver
 expect_lock NONE "after the recovery command"

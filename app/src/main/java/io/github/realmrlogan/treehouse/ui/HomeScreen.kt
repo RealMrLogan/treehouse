@@ -44,7 +44,6 @@ class HomeScreen(
         override fun moved(layout: HomeLayout) = Unit
     }
 
-    private val isWide = resources.configuration.run { screenWidthDp > screenHeightDp }
     private val isShort = isPhone && isWide
     private val iconSize = dp(if (isPhone) look.iconSize.phone else look.iconSize.tablet)
     private val dockIconSize = dp(if (isPhone) 54 else 88)

@@ -61,7 +61,7 @@ class PinGate(private val store: Store, private val clock: Clock) {
 
     companion object {
         const val MAX_LENGTH = 8
-        private const val MIN_LENGTH = 4
+        const val MIN_LENGTH = 4
         private const val FREE_TRIES = 5
         private const val FIRST_WAIT = 30_000L
         private const val LONGEST_WAIT = 15 * 60_000L
