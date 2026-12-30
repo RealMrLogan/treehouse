@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.drawable.Drawable
 import android.os.BatteryManager
 import android.view.Gravity
 import android.view.View
@@ -21,7 +22,12 @@ import android.widget.TextView
 
 /** What a child sees: the time, the battery and the approved apps. Lock mode hides Android's own status bar. */
 @SuppressLint("ViewConstructor") // Never created from a layout file.
-class KidsScreen(context: Context, parents: () -> Unit, private val open: (App) -> Unit) : LinearLayout(context) {
+class KidsScreen(
+    context: Context,
+    parents: () -> Unit,
+    store: () -> Unit,
+    private val open: (App) -> Unit,
+) : LinearLayout(context) {
     private val battery = TextView(context).apply { textSize = 20f }
     private val empty = TextView(context).apply {
         setText(R.string.kids_empty)
@@ -29,14 +35,7 @@ class KidsScreen(context: Context, parents: () -> Unit, private val open: (App) 
         gravity = Gravity.CENTER
         visibility = GONE
     }
-    private val grid = GridView(context).apply {
-        numColumns = GridView.AUTO_FIT
-        columnWidth = dp(168)
-        stretchMode = GridView.STRETCH_SPACING_UNIFORM
-        verticalSpacing = dp(24)
-        setPadding(dp(16), dp(24), dp(16), dp(24))
-        clipToPadding = false
-    }
+    private val grid = tileGrid(context)
     private val batteryChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = showBattery(intent)
     }
@@ -49,6 +48,10 @@ class KidsScreen(context: Context, parents: () -> Unit, private val open: (App) 
             setPadding(dp(24), dp(12), dp(24), dp(12))
             addView(TextClock(context).apply { textSize = 28f }, LayoutParams(0, WRAP_CONTENT, 1f))
             addView(battery)
+            addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+                setText(R.string.store)
+                setOnClickListener { store() }
+            })
             addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
                 setText(R.string.parents)
                 setOnClickListener { parents() }
@@ -88,21 +91,49 @@ class KidsScreen(context: Context, parents: () -> Unit, private val open: (App) 
         override fun getItemId(position: Int) = position.toLong()
 
         override fun getView(position: Int, old: View?, parent: ViewGroup): View {
-            val tile = old as? LinearLayout ?: LinearLayout(parent.context).apply {
-                orientation = VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(8), dp(12), dp(8), dp(12))
-                addView(ImageView(context), dp(104), dp(104))
-                addView(TextView(context).apply {
-                    textSize = 18f
-                    maxLines = 2
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(8), 0, 0)
-                })
-            }
-            (tile.getChildAt(0) as ImageView).setImageDrawable(apps[position].icon)
-            (tile.getChildAt(1) as TextView).text = apps[position].name
+            val tile = old as? Tile ?: Tile(parent.context)
+            tile.show(apps[position].icon, apps[position].name)
             return tile
         }
+    }
+}
+
+fun tileGrid(context: Context) = GridView(context).apply {
+    numColumns = GridView.AUTO_FIT
+    columnWidth = dp(168)
+    stretchMode = GridView.STRETCH_SPACING_UNIFORM
+    verticalSpacing = dp(24)
+    setPadding(dp(16), dp(24), dp(16), dp(24))
+    clipToPadding = false
+}
+
+/** An app in a grid: its icon, its name and, in the store, what tapping it does. */
+@SuppressLint("ViewConstructor") // Never created from a layout file.
+class Tile(context: Context) : LinearLayout(context) {
+    private val icon = ImageView(context)
+    private val name = label(18f)
+    private val status = label(16f)
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(8), dp(12), dp(8), dp(12))
+        addView(icon, dp(104), dp(104))
+        addView(name)
+        addView(status)
+    }
+
+    fun show(picture: Drawable?, title: String, state: String? = null) {
+        icon.setImageDrawable(picture)
+        name.text = title
+        status.text = state
+        status.visibility = if (state == null) GONE else VISIBLE
+    }
+
+    private fun label(size: Float) = TextView(context).apply {
+        textSize = size
+        maxLines = 2
+        gravity = Gravity.CENTER
+        setPadding(0, dp(8), 0, 0)
     }
 }

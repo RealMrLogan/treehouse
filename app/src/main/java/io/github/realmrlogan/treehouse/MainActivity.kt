@@ -4,10 +4,18 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
 import android.widget.CheckBox
@@ -16,13 +24,38 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import java.io.IOException
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var lock: Lock
     private lateinit var settings: Settings
     private lateinit var gate: PinGate
+    private lateinit var store: Store
     private val background = Executors.newSingleThreadExecutor()
+
+    /** Apart from the others, so that a slow connection never holds up the PIN. */
+    private val network = Executors.newSingleThreadExecutor()
+    private val downloads = Executors.newSingleThreadExecutor()
+
+    /** The apps being downloaded, or whose download failed. Only for the main thread. */
+    private val progress = mutableMapOf<String, Progress>()
+
+    private class Progress(val label: String, val busy: Boolean = true)
+
+    /** Shows again what the screen in front says about the store's apps. */
+    private var refresh: () -> Unit = {}
+
+    private val installed = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val name = intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME) ?: return
+            val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+            if (status != PackageInstaller.STATUS_SUCCESS) {
+                Log.w(TAG, "Not installed: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            }
+            report(name, if (status == PackageInstaller.STATUS_SUCCESS) null else failed())
+        }
+    }
 
     /** Runs when the back gesture is used. Each screen sets its own. */
     private var onBack: () -> Unit = {}
@@ -32,6 +65,8 @@ class MainActivity : Activity() {
         lock = Lock(this)
         settings = Settings(this)
         gate = PinGate(settings, DeviceClock(this))
+        store = Store(this)
+        registerReceiver(installed, IntentFilter(ACTION_INSTALLED), RECEIVER_NOT_EXPORTED)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
     }
 
@@ -61,7 +96,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        background.shutdown()
+        unregisterReceiver(installed)
+        listOf(background, network, downloads).forEach { it.shutdown() }
     }
 
     private fun showFirstScreen(): Unit = when {
@@ -98,9 +134,79 @@ class MainActivity : Activity() {
 
     private fun showKids() {
         onBack = {}
-        val screen = KidsScreen(this, { askPin(cancel = ::showKids) { showAdmin() } }) { Apps(this).open(it.packageName) }
+        val screen = KidsScreen(
+            this,
+            parents = { askPin(cancel = ::showKids) { showAdmin() } },
+            store = ::showStore,
+        ) { Apps(this).open(it.packageName) }
         setContentView(screen)
-        loadApps(screen) { apps -> screen.show(apps.filter { it.packageName in settings.approved }) }
+        // Again after every download, to add the new app.
+        refresh = { loadApps(screen) { apps -> screen.show(apps.filter { it.packageName in settings.approved }) } }
+        refresh()
+    }
+
+    private fun showStore() {
+        onBack = ::showKids
+        val installer = Installer(this)
+        val screen = StoreScreen(
+            this,
+            back = ::showKids,
+            status = { app ->
+                progress[app.packageName]?.label
+                    ?: getString(if (installer.installedVersion(app.packageName) == null) R.string.store_get else R.string.store_open)
+            },
+        ) { app ->
+            when {
+                progress[app.packageName]?.busy == true -> Unit
+                installer.installedVersion(app.packageName) != null -> Apps(this).open(app.packageName)
+                else -> download(app)
+            }
+        }
+        setContentView(screen)
+        refresh = screen::refresh
+        loadStore(screen, { apps -> screen.show(apps?.filter { it.packageName in settings.approved }) }, screen::setIcon)
+    }
+
+    private fun download(app: StoreApp) {
+        val name = app.packageName
+        report(name, Progress(getString(R.string.store_waiting)))
+        downloads.execute {
+            try {
+                store.install(app, ACTION_INSTALLED) { percent ->
+                    val label = if (percent < 100) getString(R.string.store_getting, percent) else getString(R.string.store_installing)
+                    runOnUiThread { report(name, Progress(label)) }
+                }
+            } catch (e: IOException) {
+                Log.w(TAG, "Could not get $name", e)
+                runOnUiThread { report(name, failed()) }
+            }
+        }
+    }
+
+    private fun failed() = Progress(getString(R.string.store_failed), busy = false)
+
+    private fun report(name: String, state: Progress?) {
+        if (state == null) progress -= name else progress[name] = state
+        // The kids' own screen only cares about finished downloads.
+        if (state == null || contentIsStore()) refresh()
+    }
+
+    private fun contentIsStore() = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) is StoreScreen
+
+    /** Reads the catalog, then the icons one by one. Stops when [screen] is gone. */
+    private fun loadStore(
+        screen: View,
+        show: (List<StoreApp>?) -> Unit,
+        setIcon: (StoreApp, Drawable) -> Unit,
+        wanted: (StoreApp) -> Boolean = { it.packageName in settings.approved },
+    ) = network.execute {
+        val apps = store.apps()
+        runOnUiThread { if (screen.isAttachedToWindow) show(apps) }
+        apps.orEmpty().filter(wanted).forEach { app ->
+            if (!screen.isAttachedToWindow) return@execute
+            val icon = store.icon(app) ?: return@forEach
+            runOnUiThread { if (screen.isAttachedToWindow) setIcon(app, BitmapDrawable(resources, icon)) }
+        }
     }
 
     private fun showApps() = show(onBack = ::showAdmin) {
@@ -109,20 +215,49 @@ class MainActivity : Activity() {
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         addView(list)
         button(R.string.done) { showAdmin() }
-        loadApps(list) { apps -> apps.forEach { list.addView(approval(it)) } }
+        loadApps(list) { apps ->
+            apps.forEach { list.addView(approval(it.packageName, it.name).apply { setIcon(it.icon) }) }
+            addStore(list, apps.map { it.packageName }.toSet())
+        }
     }
 
-    private fun approval(app: App) = CheckBox(this).apply {
-        text = app.name
+    /** Below the installed apps: those a parent can approve before a child downloads them. */
+    private fun addStore(list: LinearLayout, installed: Set<String>) {
+        val message = TextView(this).apply {
+            setText(R.string.store_loading)
+            textSize = 20f
+            setPadding(0, dp(24), 0, dp(8))
+        }
+        list.addView(message)
+        val boxes = mutableMapOf<String, CheckBox>()
+        loadStore(
+            list,
+            show = { apps ->
+                message.setText(if (apps == null) R.string.store_no_answer else R.string.store_section)
+                apps.orEmpty().filter { it.packageName !in installed }.forEach {
+                    val label = if (it.summary.isEmpty()) it.name else getString(R.string.store_app, it.name, it.summary)
+                    boxes[it.packageName] = approval(it.packageName, label).also(list::addView)
+                }
+            },
+            setIcon = { app, icon -> boxes[app.packageName]?.setIcon(icon) },
+            wanted = { it.packageName !in installed },
+        )
+    }
+
+    private fun CheckBox.setIcon(icon: Drawable) {
+        icon.setBounds(0, 0, dp(48), dp(48))
+        setCompoundDrawablesRelative(icon, null, null, null)
+    }
+
+    private fun approval(name: String, label: String) = CheckBox(this).apply {
+        text = label
         textSize = 20f
         minWidth = dp(320)
         minHeight = dp(64)
         compoundDrawablePadding = dp(16)
-        app.icon.setBounds(0, 0, dp(48), dp(48))
-        setCompoundDrawablesRelative(app.icon, null, null, null)
-        isChecked = app.packageName in settings.approved
+        isChecked = name in settings.approved
         setOnCheckedChangeListener { _, checked ->
-            settings.approved = if (checked) settings.approved + app.packageName else settings.approved - app.packageName
+            settings.approved = if (checked) settings.approved + name else settings.approved - name
             if (settings.kidsMode) lock.allowApproved()
         }
     }
@@ -147,7 +282,7 @@ class MainActivity : Activity() {
     private fun update(button: Button) {
         button.isEnabled = false
         button.setText(R.string.update_checking)
-        background.execute {
+        network.execute {
             val message = when (SelfUpdate(this).run()) {
                 SelfUpdate.Result.LATEST -> R.string.update_latest
                 SelfUpdate.Result.INSTALLING -> R.string.update_running
@@ -170,6 +305,11 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    private companion object {
+        const val TAG = "Treehouse"
+        const val ACTION_INSTALLED = "io.github.realmrlogan.treehouse.STORE_INSTALLED"
     }
 
     private fun askPin(cancel: () -> Unit, correct: () -> Unit) =

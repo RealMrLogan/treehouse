@@ -9,8 +9,6 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.concurrent.thread
 import org.json.JSONException
 import org.json.JSONObject
@@ -23,9 +21,9 @@ class SelfUpdate(private val context: Context) {
     fun run(): Result {
         val file = File(context.cacheDir, "treehouse.apk")
         return try {
-            val release = open(BuildConfig.RELEASES_URL).use { it.reader().readText() }
+            val release = Web.open(BuildConfig.RELEASES_URL).use { it.reader().readText() }
             val address = newer(release, BuildConfig.VERSION_CODE.toLong()) ?: return Result.LATEST
-            open(address).use { input -> file.outputStream().use(input::copyTo) }
+            Web.open(address).use { input -> file.outputStream().use(input::copyTo) }
             val installer = Installer(context)
             val (name, version) = installer.read(file) ?: throw IOException("Not an app")
             val own = context.packageName
@@ -41,17 +39,6 @@ class SelfUpdate(private val context: Context) {
         } finally {
             file.delete()
         }
-    }
-
-    private fun open(address: String) = (URL(address).openConnection() as HttpURLConnection).run {
-        connectTimeout = 20_000
-        readTimeout = 20_000
-        setRequestProperty("User-Agent", "Treehouse")
-        if (responseCode != HttpURLConnection.HTTP_OK) {
-            disconnect()
-            throw IOException("Answer $responseCode")
-        }
-        inputStream
     }
 
     companion object {
@@ -74,7 +61,7 @@ class SelfUpdate(private val context: Context) {
                 ?.getString("browser_download_url")
         }
 
-        /** Checks twice a day, but only while nobody has used the tablet for a while: installing closes Treehouse. */
+        /** Checks twice a day, but only while nobody has used the tablet for a while: installing closes the app. */
         fun schedule(context: Context) {
             val jobs = context.getSystemService(JobScheduler::class.java)
             if (jobs.getPendingJob(JOB) != null) return
@@ -90,10 +77,13 @@ class SelfUpdate(private val context: Context) {
     }
 }
 
+/** Updates the apps from the store, then Treehouse itself. */
 class SelfUpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         if (!Lock(this).isOwner) return false
         thread {
+            // Last, because updating Treehouse ends this job.
+            Store(this).update()
             SelfUpdate(this).run()
             jobFinished(params, false)
         }

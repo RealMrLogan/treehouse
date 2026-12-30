@@ -14,6 +14,9 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
 - A new app stays hidden until a parent ticks it.
 - Approved apps can update themselves while the tablet is locked. Treehouse takes the place of Android's installer, and
   accepts only newer versions of approved apps.
+- Kids can download apps from the Store page without the PIN, but only those a parent ticked. It offers the games of
+  [Toybox](https://github.com/RealMrLogan/toybox), checks every download against the catalog, and keeps the installed ones
+  up to date while nobody uses the tablet. The Toybox app is not needed.
 - Treehouse updates itself from its [releases](https://github.com/RealMrLogan/treehouse/releases) while nobody uses the
   tablet, or when a parent taps "Update Treehouse".
 
@@ -55,9 +58,11 @@ You need JDK 21 and the Android SDK with platform 37.1.
 
 ```sh
 ./gradlew :app:assembleDebug      # installable test build
-./gradlew :app:testDebugUnitTest  # PIN and waiting time
+./gradlew :app:testDebugUnitTest  # PIN, updates and the store
 ./gradlew :app:lintDebug
 ```
+
+To test the store or updates against a server of your own, add `-PstoreUrl=` or `-PreleasesUrl=` to a debug build.
 
 Every commit on `main` becomes a release: GitHub builds and signs it, then locks, updates, restarts and unlocks an emulator
 with it, and publishes it only if all of that works. The key is in the secrets `SIGNING_KEYSTORE_BASE64` and
