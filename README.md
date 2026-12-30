@@ -14,9 +14,9 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
 - A new app stays hidden until an admin ticks it.
 - Approved apps can update themselves while the device is locked. Treehouse takes the place of Android's installer, and
   accepts only newer versions of approved apps.
-- Users can download apps from the Store page without the PIN, but only those an admin ticked. It offers the games of
-  [Toybox](https://github.com/RealMrLogan/toybox), checks every download against the catalog, and keeps the installed ones
-  up to date while nobody uses the device. The Toybox app is not needed.
+- Users can download apps from the Store page without the PIN, but only those an admin ticked. It offers apps from
+  [F-Droid](https://f-droid.org), GitHub releases and [Toybox](https://github.com/RealMrLogan/toybox) by category, checks
+  every download against the catalog, and keeps the installed ones up to date while nobody uses the device.
 - Treehouse updates itself from its [releases](https://github.com/RealMrLogan/treehouse/releases) while nobody uses the
   device, or when an admin taps "Update Treehouse".
 
@@ -51,6 +51,18 @@ then tap "Choose apps".
 
 After five wrong PINs, the next try has to wait 30 seconds. The wait doubles each time, up to 15 minutes, and starts again
 after a restart.
+
+## The Store's list
+
+The Store offers what is in [`catalog/apps.json`](catalog/apps.json). GitHub turns it into a catalog after every change and
+twice a day, and devices pick that up by themselves. To add an app:
+
+- **From F-Droid:** add its package name under a category in `fdroid`. The name is at the end of the app's address on
+  f-droid.org.
+- **From a GitHub project's releases:** add an entry to `github` with `repo`, `package`, `name`, `category` and, if you like,
+  `summary` and `icon`. If a release has more than one APK file, `file` is a pattern for the right name.
+
+A new category needs nothing more than its name.
 
 ## Building
 

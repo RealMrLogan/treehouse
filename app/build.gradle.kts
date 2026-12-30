@@ -24,7 +24,7 @@ android {
         // Another address is for testing updates against a server of your own, with a debug build.
         val releases = findProperty("releasesUrl") ?: "https://api.github.com/repos/RealMrLogan/treehouse/releases/latest"
         buildConfigField("String", "RELEASES_URL", "\"$releases\"")
-        val store = findProperty("storeUrl") ?: "https://realmrlogan.github.io/toybox/index.json"
+        val store = findProperty("storeUrl") ?: "https://github.com/RealMrLogan/treehouse/releases/download/catalog/index.json"
         buildConfigField("String", "STORE_URL", "\"$store\"")
     }
 

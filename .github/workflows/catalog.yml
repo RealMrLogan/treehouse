@@ -1,0 +1,44 @@
+name: Store catalog
+
+on:
+  push:
+    branches: [main]
+    paths: [catalog/**, .github/scripts/build-catalog.py, .github/workflows/catalog.yml]
+  schedule:
+    - cron: "17 5,17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build from F-Droid, GitHub and other catalogs
+        run: |
+          python3 -I .github/scripts/test_build_catalog.py
+          gh release download catalog --pattern index.json --output old.json || true
+          python3 -I .github/scripts/build-catalog.py catalog/apps.json index.json old.json
+      # Devices read this file. A pre-release never counts as the latest release, which is Treehouse itself.
+      - name: Publish
+        run: |
+          if ! gh release view catalog > /dev/null 2>&1; then
+            gh release create catalog --prerelease --target "$GITHUB_SHA" --title "Store catalog" \
+              --notes "The list of apps in Treehouse's Store, rebuilt twice a day from catalog/apps.json."
+          fi
+          cmp --silent old.json index.json || gh release upload catalog index.json --clobber
+      # GitHub stops scheduled runs after 60 days without commits. This starts the 60 days again.
+      - run: gh workflow enable catalog.yml
+        if: github.event_name == 'schedule'

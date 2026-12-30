@@ -1,0 +1,131 @@
+{
+  "catalogs": [
+    {
+      "url": "https://realmrlogan.github.io/toybox/index.json",
+      "category": "Games",
+      "except": [
+        "io.github.realmrlogan.toybox"
+      ]
+    }
+  ],
+  "github": [
+    {
+      "repo": "RealMrLogan/stablefin",
+      "package": "io.github.realmrlogan.stablefin",
+      "name": "Stablefin",
+      "summary": "Watch films and series from Jellyfin.",
+      "category": "Video"
+    }
+  ],
+  "fdroid": {
+    "Art and photos": [
+      "net.sourceforge.opencamera",
+      "org.catrobat.paintroid",
+      "org.fossify.gallery",
+      "org.fossify.paint",
+      "org.tuxpaint"
+    ],
+    "Books": [
+      "com.artifex.mupdf.viewer.app",
+      "com.foobnix.pro.pdf.reader",
+      "de.ph1b.audiobook",
+      "de.reimardoeffinger.quickdic",
+      "itkach.aard2",
+      "org.koreader.launcher.fdroid",
+      "org.wikipedia"
+    ],
+    "Games": [
+      "com.dozingcatsoftware.bouncy",
+      "com.serwylo.beatgame",
+      "com.shatteredpixel.shatteredpixeldungeon",
+      "com.unciv.app",
+      "dev.lonami.klooni",
+      "io.anuke.mindustry",
+      "jwtc.android.chess",
+      "name.boyle.chris.sgtpuzzles",
+      "net.minetest.minetest",
+      "org.lichess.mobileV2",
+      "org.secuso.privacyfriendly2048",
+      "org.secuso.privacyfriendlybattleship",
+      "org.secuso.privacyfriendlydame",
+      "org.secuso.privacyfriendlydicer",
+      "org.secuso.privacyfriendlyludo",
+      "org.secuso.privacyfriendlymemory",
+      "org.secuso.privacyfriendlyminesweeper",
+      "org.secuso.privacyfriendlysolitaire",
+      "org.secuso.privacyfriendlysudoku",
+      "org.supertuxkart.stk"
+    ],
+    "Learning": [
+      "com.google.android.stardroid",
+      "com.ichi2.anki",
+      "de.rwth_aachen.phyphox",
+      "eu.quelltext.memory",
+      "net.gcompris.full",
+      "org.billthefarmer.scope",
+      "org.secuso.privacyfriendlyrecknoningskills"
+    ],
+    "Maps and weather": [
+      "app.comaps.fdroid",
+      "app.organicmaps",
+      "com.bobek.compass",
+      "com.kylecorry.trail_sense",
+      "cz.martykan.forecastie",
+      "de.dennisguse.opentracks",
+      "de.grobox.liberario",
+      "de.schildbach.oeffi",
+      "net.osmand.plus",
+      "org.breezyweather"
+    ],
+    "Music and audio": [
+      "ch.blinkenlights.android.vanilla",
+      "code.name.monkey.retromusic",
+      "com.bobek.metronome",
+      "com.github.ashutoshgngwr.noice",
+      "de.danoeh.antennapod",
+      "de.moekadu.tuner",
+      "net.programmierecke.radiodroid2",
+      "org.fossify.musicplayer",
+      "org.fossify.voicerecorder",
+      "org.oxycblt.auxio",
+      "org.y20k.transistor",
+      "se.tube42.drum.android"
+    ],
+    "Tools": [
+      "com.beemdevelopment.aegis",
+      "com.darkempire78.opencalculator",
+      "com.physphil.android.unitconverterultimate",
+      "de.markusfisch.android.binaryeye",
+      "de.salomax.currencies",
+      "helium314.keyboard",
+      "me.zhanghai.android.files",
+      "org.fossify.calendar",
+      "org.fossify.clock",
+      "org.fossify.contacts",
+      "org.fossify.filemanager",
+      "org.fossify.notes",
+      "org.isoron.uhabits",
+      "org.secuso.privacyfriendlyactivitytracker",
+      "org.secuso.privacyfriendlyruler",
+      "org.tasks"
+    ],
+    "Video": [
+      "com.brouken.player",
+      "dev.anilbeesetti.nextplayer",
+      "is.xyz.mpv",
+      "org.jellyfin.mobile",
+      "org.videolan.vlc",
+      "org.xbmc.kodi"
+    ],
+    "Writing": [
+      "at.tomtasche.reader",
+      "com.orgzlyrevived",
+      "com.philkes.notallyx",
+      "it.niedermann.owncloud.notes",
+      "net.gsantner.markor",
+      "org.billthefarmer.diary",
+      "org.billthefarmer.editor",
+      "org.documentfoundation.libreoffice"
+    ]
+  }
+}

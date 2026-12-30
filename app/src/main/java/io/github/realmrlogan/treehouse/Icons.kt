@@ -25,7 +25,7 @@ class Icons(private val store: Store, private val resources: Resources) {
         val key = "${app.packageName} ${app.icon}"
         view.tag = key
         val known = recent[key]
-        set(known?.let { BitmapDrawable(resources, it) })
+        set(if (app.icon == null) resources.getDrawable(android.R.drawable.sym_def_app_icon, null) else known?.let { BitmapDrawable(resources, it) })
         if (known != null || app.icon == null) return
         loader.execute {
             if (view.tag != key) return@execute
