@@ -6,11 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.UserManager
 
 /** Everything that locks the tablet to Treehouse, and everything that undoes it. */
 class Lock(private val context: Context) {
     private val policy = context.getSystemService(DevicePolicyManager::class.java)
     private val admin = ComponentName(context, AdminReceiver::class.java)
+    private val updates = ComponentName(context, UpdateActivity::class.java)
     private val settings = Settings(context)
 
     val isOwner get() = policy.isDeviceOwnerApp(context.packageName)
@@ -20,14 +22,21 @@ class Lock(private val context: Context) {
 
     /** Prepares kids mode. The activity then starts it with startLockTask. */
     fun turnOn() {
-        policy.setLockTaskPackages(admin, arrayOf(context.packageName))
+        allowApproved()
         // Home brings a child back to Treehouse. The power menu stays, so the tablet can be switched off.
         policy.setLockTaskFeatures(
             admin,
             DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS,
         )
         makeHome(ComponentName(context, MainActivity::class.java))
+        BLOCKED.forEach { policy.addUserRestriction(admin, it) }
+        takeUpdates()
         settings.kidsMode = true
+    }
+
+    /** Lets the approved apps open in kids mode, and closes any other. */
+    fun allowApproved() {
+        policy.setLockTaskPackages(admin, (settings.approved + context.packageName).toTypedArray())
     }
 
     /** Ends kids mode. Android closes lock mode by itself once no app is allowed to use it. */
@@ -35,6 +44,8 @@ class Lock(private val context: Context) {
         settings.kidsMode = false
         if (!isOwner) return
         policy.setLockTaskPackages(admin, emptyArray())
+        BLOCKED.forEach { policy.clearUserRestriction(admin, it) }
+        setUpdates(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
         clearHome()
         normalLauncher()?.let(::makeHome)
     }
@@ -56,6 +67,20 @@ class Lock(private val context: Context) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }
+
+    /** Sends app files to [UpdateActivity]. Android's own installer cannot open in kids mode. */
+    private fun takeUpdates() {
+        setUpdates(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+        val apk = IntentFilter(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            addDataScheme("content")
+            addDataType("application/vnd.android.package-archive")
+        }
+        policy.addPersistentPreferredActivity(admin, apk, updates)
+    }
+
+    private fun setUpdates(state: Int) =
+        context.packageManager.setComponentEnabledSetting(updates, state, PackageManager.DONT_KILL_APP)
 
     private fun makeHome(launcher: ComponentName) {
         clearHome()
@@ -84,4 +109,14 @@ class Lock(private val context: Context) {
             )
             .filter { it.priority >= 0 }
             .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+
+    private companion object {
+        /** USB debugging is left out on purpose: it is the way back in when something goes wrong. */
+        val BLOCKED = listOf(
+            UserManager.DISALLOW_SAFE_BOOT,
+            UserManager.DISALLOW_FACTORY_RESET,
+            UserManager.DISALLOW_ADD_USER,
+            UserManager.DISALLOW_UNINSTALL_APPS,
+        )
+    }
 }

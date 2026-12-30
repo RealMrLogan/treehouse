@@ -22,4 +22,12 @@
     <string name="remove_title">Remove Device Owner?</string>
     <string name="remove_text">Treehouse will stop locking this tablet. To use it again, you have to set it up from a computer.</string>
     <string name="remove_confirm">Remove</string>
+    <string name="kids_empty">No apps yet. A parent can add some.</string>
+    <string name="battery">%1$d%%</string>
+    <string name="battery_charging">⚡ %1$d%%</string>
+    <string name="admin_apps">Choose apps</string>
+    <string name="apps_text">Kids can open only the apps you tick.</string>
+    <string name="done">Done</string>
+    <string name="update_running">Updating…</string>
+    <string name="update_failed">The update did not work. Tap to go back.</string>
 </resources>

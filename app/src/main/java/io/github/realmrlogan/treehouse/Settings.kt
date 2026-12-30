@@ -31,6 +31,11 @@ class Settings(context: Context) : PinGate.Store {
         get() = prefs.getBoolean("kids_mode", false)
         set(value) = save { putBoolean("kids_mode", value) }
 
+    /** Package names of the apps a parent approved. */
+    var approved: Set<String>
+        get() = prefs.getStringSet("approved", null).orEmpty().toSet()
+        set(value) = save { putStringSet("approved", value) }
+
     @SuppressLint("ApplySharedPref") // apply() could lose a counted wrong try when the power goes.
     private fun save(change: SharedPreferences.Editor.() -> SharedPreferences.Editor) {
         val editor = prefs.edit()

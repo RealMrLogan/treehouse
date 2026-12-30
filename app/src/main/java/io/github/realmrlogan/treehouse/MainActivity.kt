@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -92,15 +93,47 @@ class MainActivity : Activity() {
         button(R.string.setup_exit) { lock.openNormalLauncher() }
     }
 
-    /** Step 2 puts the approved apps here. */
-    private fun showKids(): Unit = show(onBack = {}) {
-        title(getString(R.string.app_name))
-        button(R.string.parents) { askPin(cancel = ::showKids) { showAdmin() } }
+    private fun showKids() {
+        onBack = {}
+        val screen = KidsScreen(this, { askPin(cancel = ::showKids) { showAdmin() } }) { Apps(this).open(it.packageName) }
+        setContentView(screen)
+        loadApps(screen) { apps -> screen.show(apps.filter { it.packageName in settings.approved }) }
+    }
+
+    private fun showApps() = show(onBack = ::showAdmin) {
+        title(getString(R.string.admin_apps))
+        text(getString(R.string.apps_text))
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        addView(list)
+        button(R.string.done) { showAdmin() }
+        loadApps(list) { apps -> apps.forEach { list.addView(approval(it)) } }
+    }
+
+    private fun approval(app: App) = CheckBox(this).apply {
+        text = app.name
+        textSize = 20f
+        minWidth = dp(320)
+        minHeight = dp(64)
+        compoundDrawablePadding = dp(16)
+        app.icon.setBounds(0, 0, dp(48), dp(48))
+        setCompoundDrawablesRelative(app.icon, null, null, null)
+        isChecked = app.packageName in settings.approved
+        setOnCheckedChangeListener { _, checked ->
+            settings.approved = if (checked) settings.approved + app.packageName else settings.approved - app.packageName
+            if (settings.kidsMode) lock.allowApproved()
+        }
+    }
+
+    /** Reads the installed apps in the background, and drops the result if [screen] is gone by then. */
+    private fun loadApps(screen: View, show: (List<App>) -> Unit) = background.execute {
+        val apps = Apps(this).installed()
+        runOnUiThread { if (screen.isAttachedToWindow) show(apps) }
     }
 
     private fun showAdmin(): Unit = show(onBack = ::enterKidsMode) {
         title(getString(R.string.admin_title))
         button(R.string.admin_kids) { enterKidsMode() }
+        button(R.string.admin_apps) { showApps() }
         button(R.string.admin_pin) { choosePin(cancel = ::showAdmin) { showAdmin() } }
         button(R.string.admin_exit) { leave() }
         button(R.string.admin_remove) { confirmRemove() }
