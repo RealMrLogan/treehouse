@@ -4,12 +4,16 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS
+import android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -84,6 +88,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (lock.isOwner) SetupService.cancel(this)
         // Android refuses to lock an activity that is not in front, so this waits until now.
         if (lock.isOwner && settings.userMode && gate.hasPin) startUserMode()
     }
@@ -130,7 +135,38 @@ class MainActivity : Activity() {
     private fun showSetup() = show(onBack = ::finish) {
         title(getString(R.string.setup_title))
         text(getString(R.string.setup_text, lock.setupCommand))
+        button(R.string.setup_no_computer) { showPairing() }
         button(R.string.setup_exit) { lock.openNormalLauncher() }
+    }
+
+    private fun showPairing(note: Int = R.string.pair_text): Unit = show(onBack = ::showSetup) {
+        title(getString(R.string.pair_title))
+        text(getString(note))
+        button(R.string.pair_about) { openSettings(ACTION_DEVICE_INFO_SETTINGS) }
+        button(R.string.pair_developer) {
+            if (mayPair()) askCode() else requestPermissions(SetupService.PERMISSIONS, 0)
+        }
+        button(R.string.back) { showSetup() }
+    }
+
+    private fun mayPair() =
+        SetupService.PERMISSIONS.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun askCode() {
+        SetupService.ask(this)
+        openSettings(ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+    }
+
+    private fun openSettings(action: String) = try {
+        startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: ActivityNotFoundException) {
+        Log.w(TAG, "No such settings", e)
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(request, permissions, results)
+        if (results.isEmpty()) return
+        if (mayPair()) askCode() else showPairing(R.string.pair_permission)
     }
 
     private fun showHome() {

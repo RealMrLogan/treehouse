@@ -53,4 +53,20 @@
     <string name="store_getting">Getting it… %1$d%%</string>
     <string name="store_installing">Almost ready…</string>
     <string name="store_failed">That did not work. Tap to try again.</string>
+    <string name="pair_title">Set up without a computer</string>
+    <string name="pair_text">Do these steps on this device, with Wi-Fi on:\n\n1. If Developer options are off, open About and tap “Build number” seven times. Then come back.\n\n2. Open Developer options and turn on “Wireless debugging”. Tap its name, then “Pair device with pairing code”.\n\n3. Leave that code on the screen. Pull down the notifications and type the code into the one from Treehouse.</string>
+    <string name="pair_about">1. Open About</string>
+    <string name="pair_developer">2. Open Developer options</string>
+    <string name="pair_permission">Treehouse needs both permissions for this. Allow them in its app settings, or use a computer.</string>
+    <string name="pair_channel">Setup</string>
+    <string name="pair_notification">Type the 6-digit code from “Pair device with pairing code” here.</string>
+    <string name="pair_enter">Enter code</string>
+    <string name="pair_code">6-digit code</string>
+    <string name="pair_running">Setting up…</string>
+    <string name="pair_wrong">That code did not work. Open “Pair device with pairing code” again and type the new one here.</string>
+    <string name="pair_no_code">No code is open. Tap “Pair device with pairing code” and leave it on the screen while you type the code here.</string>
+    <string name="pair_no_connection">Treehouse could not connect to this device. Turn “Wireless debugging” off and on again, then type a new code here.</string>
+    <string name="pair_accounts">Remove all accounts from this device in the settings first, then type a new code here.</string>
+    <string name="pair_failed">Android refused: %1$s</string>
+    <string name="setup_no_computer">No computer?</string>
 </resources>
