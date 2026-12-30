@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets `adb shell dpm remove-active-admin` remove a test build. Install it with `adb install -t`. -->
+    <application android:testOnly="true" />
+</manifest>

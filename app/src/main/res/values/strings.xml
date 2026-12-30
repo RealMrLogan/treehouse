@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Treehouse</string>
+    <string name="parents">Parents</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="ok">OK</string>
+    <string name="setup_title">One step left</string>
+    <string name="setup_text">Connect this tablet to a computer and run:\n\n%1$s\n\nThen open Treehouse again.</string>
+    <string name="setup_exit">Back to the normal launcher</string>
+    <string name="pin_enter">Enter the parent PIN</string>
+    <string name="pin_choose">Choose a parent PIN of 4 to 8 digits</string>
+    <string name="pin_repeat">Enter the new PIN again</string>
+    <string name="pin_mismatch">The PINs did not match. Choose a parent PIN of 4 to 8 digits</string>
+    <string name="pin_wrong">Wrong PIN. Try again</string>
+    <string name="pin_wait">Too many wrong tries. Wait %1$s</string>
+    <string name="admin_title">Parent settings</string>
+    <string name="admin_kids">Back to kids mode</string>
+    <string name="admin_pin">Change PIN</string>
+    <string name="admin_exit">Exit to the normal launcher</string>
+    <string name="admin_remove">Remove Device Owner</string>
+    <string name="remove_title">Remove Device Owner?</string>
+    <string name="remove_text">Treehouse will stop locking this tablet. To use it again, you have to set it up from a computer.</string>
+    <string name="remove_confirm">Remove</string>
+</resources>
