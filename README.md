@@ -10,8 +10,10 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
 ## What it does
 
 - Users see a home screen with a wallpaper, a clock, the Wi-Fi, the battery, a dock and pages of the apps an admin ticked.
-  Holding an app moves it. Settings, notifications, recents, safe mode, factory reset
-  from the settings, new users and uninstalling are blocked. An approved app cannot open one that is not.
+  Holding an app moves it.
+- Users can change the look under Customize: wallpaper, colors, font, icons, clock and dock.
+- Settings, notifications, recents, safe mode, factory reset from the settings, new users and uninstalling are blocked. An
+  approved app cannot open one that is not.
 - A new app stays hidden until an admin ticks it.
 - Approved apps can update themselves while the device is locked. Treehouse takes the place of Android's installer, and
   accepts only newer versions of approved apps.

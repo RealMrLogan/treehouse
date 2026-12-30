@@ -37,6 +37,12 @@ fun Context.typeface(font: Font, weight: Int): Typeface {
 fun smooth() = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
 object Colors {
+    const val BACKGROUND = 0xFF0E1A26.toInt()
+    const val PANEL = 0xFF172635.toInt()
+    const val CONTROL = 0xFF22313F.toInt()
+    const val CHOSEN_TAB = 0xFF3A5068.toInt()
+    const val QUIET_TEXT = 0xFFC3D0DC.toInt()
+
     /** Behind text on a wallpaper. */
     const val SHADE = 0x9E080E1A.toInt()
     const val ON_ACCENT = 0xFF1B1204.toInt()

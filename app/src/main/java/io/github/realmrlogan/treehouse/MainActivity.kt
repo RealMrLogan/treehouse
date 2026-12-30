@@ -17,6 +17,7 @@ import io.github.realmrlogan.treehouse.device.App
 import io.github.realmrlogan.treehouse.rules.HomeLayout
 import io.github.realmrlogan.treehouse.rules.Look
 import io.github.realmrlogan.treehouse.rules.StoreApp
+import io.github.realmrlogan.treehouse.ui.CustomizeScreen
 import io.github.realmrlogan.treehouse.ui.HomeItem
 import io.github.realmrlogan.treehouse.ui.HomeScreen
 import io.github.realmrlogan.treehouse.ui.IconShaper
@@ -150,10 +151,15 @@ class MainActivity : Activity() {
     )
 
     private fun showHome() {
-        val look = settings.look
-        val screen = HomeScreen(this, look, wallpaper, object : HomeScreen.Actions {
-            override fun open(id: String) = if (id == HomeLayout.STORE) showStore() else treehouse.apps.open(id)
+        val screen = HomeScreen(this, settings.look, wallpaper, object : HomeScreen.Actions {
+            override fun open(id: String) = when (id) {
+                HomeLayout.STORE -> showStore()
+                HomeLayout.CUSTOMIZE -> showCustomize()
+                else -> treehouse.apps.open(id)
+            }
+
             override fun admin() = pin.ask(cancel = ::showHome) { showAdmin() }
+
             override fun moved(layout: HomeLayout) {
                 settings.layout = layout
             }
@@ -162,25 +168,45 @@ class MainActivity : Activity() {
         onTurn = ::showHome
         // Lock mode leaves this bar empty.
         window.insetsController?.hide(WindowInsets.Type.statusBars())
-        val shaper = IconShaper(resources, look, screen.largestIcon)
-        val show = { items: List<HomeItem> -> screen.show(items, settings.layout.arranged(items.map { it.id })) }
-        val load = {
-            background.load(screen, { homeItems(shaper) }) { items ->
-                lastHome = look to items
-                show(items)
-            }
-        }
-        lastHome?.let { (known, items) -> if (known == look) show(items) }
         // Again after every download, to add the new app.
-        onStoreChange = load
-        load()
+        onStoreChange = { fill(screen) }
+        fill(screen)
+    }
+
+    private fun fill(screen: HomeScreen) {
+        val look = screen.look
+        val show = { items: List<HomeItem> -> screen.show(items, settings.layout.arranged(items.map { it.id })) }
+        lastHome?.let { (known, items) -> if (known == look) show(items) }
+        val shaper = IconShaper(resources, look, screen.largestIcon)
+        background.load(screen, { homeItems(shaper) }) { items ->
+            lastHome = look to items
+            show(items)
+        }
     }
 
     private fun homeItems(shaper: IconShaper) =
         treehouse.apps.installed()
             .filter { it.packageName in settings.approved }
             .map { HomeItem(it.packageName, it.name, shaper.app(it.icon)) } +
-            HomeItem(HomeLayout.STORE, getString(R.string.store), shaper.store())
+            HomeItem(HomeLayout.STORE, getString(R.string.store), shaper.store()) +
+            HomeItem(HomeLayout.CUSTOMIZE, getString(R.string.customize), shaper.customize())
+
+    private fun showCustomize() {
+        lateinit var screen: CustomizeScreen
+        screen = CustomizeScreen(this, settings.look, wallpaper, done = ::showHome) { look ->
+            settings.look = look
+            preview(look, screen)
+        }
+        show(screen, back = ::showHome)
+        onTurn = ::showCustomize
+        preview(settings.look, screen)
+    }
+
+    private fun preview(look: Look, screen: CustomizeScreen) {
+        val home = HomeScreen(this, look, wallpaper)
+        screen.preview.show(home)
+        fill(home)
+    }
 
     private fun showStore() {
         val screen = StoreScreen(this, icons, back = ::showHome, status = ::storeStatus) { app ->

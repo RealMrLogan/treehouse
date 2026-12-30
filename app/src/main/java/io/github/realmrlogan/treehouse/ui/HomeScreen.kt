@@ -26,9 +26,9 @@ import io.github.realmrlogan.treehouse.rules.Names
 @SuppressLint("ViewConstructor") // Never created from a layout file.
 class HomeScreen(
     context: Context,
-    private val look: Look,
+    val look: Look,
     private val wallpaper: Wallpaper,
-    private val actions: Actions,
+    private val actions: Actions = NoActions,
 ) : FrameLayout(context) {
 
     interface Actions {
@@ -37,12 +37,20 @@ class HomeScreen(
         fun moved(layout: HomeLayout)
     }
 
+    /** For a picture of the home screen. */
+    private object NoActions : Actions {
+        override fun open(id: String) = Unit
+        override fun admin() = Unit
+        override fun moved(layout: HomeLayout) = Unit
+    }
+
     private val isWide = resources.configuration.run { screenWidthDp > screenHeightDp }
     private val isShort = isPhone && isWide
     private val iconSize = dp(if (isPhone) look.iconSize.phone else look.iconSize.tablet)
     private val dockIconSize = dp(if (isPhone) 54 else 88)
     /** In pixels. An item can move between the grid and the dock. */
     val largestIcon = maxOf(iconSize, dockIconSize)
+    private val gridMargin = dp(if (isPhone) 10 else 40)
     private val nameSpace = if (look.names == Names.HIDE) 0 else dp(if (isPhone) 24 else 38)
 
     private var items = emptyMap<String, HomeItem>()
@@ -55,10 +63,10 @@ class HomeScreen(
     private val dots = PageDots(context)
     private val pages = AppPages(
         context,
-        columns = if (isPhone) look.columns.phone + (if (isWide) 2 else 0) else look.columns.tablet - (if (isWide) 0 else 1),
+        columns = columns(),
         cellHeight = iconSize + nameSpace,
         rowGap = dp(if (isPhone) 18 else 14),
-        margin = dp(if (isPhone) 10 else 40),
+        margin = gridMargin,
         fromBottom = !isWide,
         turned = dots::show,
     )
@@ -113,6 +121,13 @@ class HomeScreen(
             topMargin = dp(if (isPhone) 14 else 24)
             marginEnd = dp(if (isPhone) 14 else 32)
         })
+    }
+
+    /** What the user chose, as far as the icons fit. A phone on its side has room for two more. */
+    private fun columns(): Int {
+        val chosen = if (!isPhone) look.columns.tablet else if (isWide) look.columns.phone + 2 else look.columns.phone
+        val room = resources.displayMetrics.widthPixels - 2 * gridMargin
+        return chosen.coerceAtMost(room / iconSize)
     }
 
     fun show(items: List<HomeItem>, layout: HomeLayout) {

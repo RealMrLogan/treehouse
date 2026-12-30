@@ -23,10 +23,16 @@ class Wallpaper(private val resources: Resources) {
         return draw(scene, mood, accent, width, height).also { last = request to it }
     }
 
-    fun draw(scene: Scene, mood: Mood, accent: Accent, width: Int, height: Int): Bitmap {
+    fun draw(
+        scene: Scene,
+        mood: Mood,
+        accent: Accent,
+        width: Int,
+        height: Int,
+        window: SceneWindow = SceneWindow.of(width, height),
+    ): Bitmap {
         val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
-        val window = SceneWindow.of(width, height)
         canvas.scale(width / window.width, height / window.height)
         canvas.translate(-window.left, -window.top)
         Painter(resources, canvas, mood, accent.color).draw(scene)

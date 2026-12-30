@@ -10,6 +10,9 @@ data class SceneWindow(val left: Float, val top: Float, val width: Float, val he
         private const val GROUND = 800f
         private const val TALL = 1040f
 
+        /** The most telling part, for a small picture. */
+        fun closeUp(width: Int, height: Int) = (720f * height / width).let { SceneWindow(560f, 210 - it / 2, 720f, it) }
+
         fun of(width: Int, height: Int): SceneWindow {
             val shape = width.toFloat() / height
             return when {
