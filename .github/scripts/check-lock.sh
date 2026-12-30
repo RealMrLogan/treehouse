@@ -56,6 +56,8 @@ wait_for_boot() {
 
 adb shell locksettings set-disabled true
 adb shell svc power stayon true
+adb shell wm size 1200x1920
+adb shell wm density 224
 adb install "$current"
 adb shell dpm set-device-owner $app/.AdminReceiver
 open
