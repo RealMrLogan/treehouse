@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="77dp"
+    android:height="170dp"
+    android:viewportWidth="308"
+    android:viewportHeight="680">
+    <!-- The tree house without its light. The scene gives it a color. -->
+    <group
+        android:translateX="-936"
+        android:translateY="-120">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M1062,800C1080,640 1076,520 1066,400L1010,330l12,-10 52,50V250h34v110l64,-58 10,12 -68,78C1104,540 1112,660 1140,800z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M940,322h300v14H940zM966,208h232v116H966zM946,214l136,-88 136,88z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M990,336v-2h8v2l74,74v14zM1190,336h8l-86,88v-14z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M1200,336h5v330h-5zM1234,336h5v330h-5z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M1202,360h35v5h-35zM1202,390h35v5h-35zM1202,420h35v5h-35zM1202,450h35v5h-35zM1202,480h35v5h-35zM1202,510h35v5h-35zM1202,540h35v5h-35zM1202,570h35v5h-35zM1202,600h35v5h-35zM1202,630h35v5h-35z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M940,290h5v34h-5zM1235,290h5v34h-5zM940,290h28v5h-28zM1196,290h44v5h-44z" />
+    </group>
+</vector>

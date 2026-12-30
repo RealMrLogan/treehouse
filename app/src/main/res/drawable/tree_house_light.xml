@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="77dp"
+    android:height="170dp"
+    android:viewportWidth="308"
+    android:viewportHeight="680">
+    <!-- The windows and the lamp. The scene gives them the accent color. -->
+    <group
+        android:translateX="-936"
+        android:translateY="-120">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M1000,236h44v44h-44zM1120,236h44v44h-44zM1069,178a13,13 0 1,0 26,0a13,13 0 1,0 -26,0z" />
+    </group>
+</vector>

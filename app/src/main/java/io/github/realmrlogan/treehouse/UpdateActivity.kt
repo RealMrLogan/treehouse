@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.Gravity
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import io.github.realmrlogan.treehouse.rules.mayUpdate
 import java.io.File
 import java.io.IOException
 import kotlin.concurrent.thread
@@ -29,7 +30,7 @@ class UpdateActivity : Activity() {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
             val app = updating
             if (status == PackageInstaller.STATUS_SUCCESS && app != null) {
-                Apps(this@UpdateActivity).open(app)
+                treehouse.apps.open(app)
                 finish()
             } else {
                 Log.w(TAG, "Not installed: $status ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
@@ -48,8 +49,7 @@ class UpdateActivity : Activity() {
         setContentView(message)
         registerReceiver(installed, IntentFilter(ACTION_INSTALLED), RECEIVER_NOT_EXPORTED)
         val file = intent.data
-        val lock = Lock(this)
-        if (file == null || !lock.isOwner || !Settings(this).userMode) return finish()
+        if (file == null || !treehouse.userMode.isWanted) return finish()
         // Leaving halfway would hide the result.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
             if (updating == null) finish()
@@ -69,11 +69,11 @@ class UpdateActivity : Activity() {
         try {
             contentResolver.openInputStream(source)?.use { input -> copy.outputStream().use(input::copyTo) }
                 ?: throw IOException("Nothing to read")
-            val installer = Installer(this)
+            val installer = treehouse.installer
             val update = installer.read(copy)
             val name = update?.first
             val current = name?.let(installer::installedVersion)
-            if (name == null || !Installer.mayUpdate(name, update.second, current, Settings(this).approved)) {
+            if (name == null || !mayUpdate(name, update.second, current, treehouse.settings.approved)) {
                 Log.w(TAG, "Refused an update of $name")
                 return runOnUiThread(::fail)
             }

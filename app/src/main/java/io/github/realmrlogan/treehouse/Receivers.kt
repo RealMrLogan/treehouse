@@ -10,15 +10,10 @@ class AdminReceiver : DeviceAdminReceiver()
 /** Returns to user mode after a restart, even if an admin had exited it, and after Treehouse updated itself. */
 class ReturnReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val settings = Settings(context)
-        val lock = Lock(context)
-        val wanted = when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED -> true
-            Intent.ACTION_MY_PACKAGE_REPLACED -> settings.userMode
-            else -> false
-        }
-        if (!wanted || !lock.isOwner || settings.hash == null) return
-        lock.turnOn()
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // An exit is stored for one boot only, so user mode is wanted again after a restart.
+        if (!context.treehouse.userMode.isWanted) return
+        context.treehouse.userMode.turnOn()
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
@@ -26,10 +21,9 @@ class ReturnReceiver : BroadcastReceiver() {
 /** The way back in from a computer: ends user mode and forgets the PIN. The README has the command. */
 class RecoveryReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val lock = Lock(context)
-        PinGate(Settings(context), DeviceClock(context)).clear()
-        lock.turnOff()
-        lock.openNormalLauncher()
+        context.treehouse.gate.clear()
+        context.treehouse.userMode.turnOff()
+        context.treehouse.lock.openNormalLauncher()
         resultData = "User mode is off and the PIN is cleared."
     }
 }

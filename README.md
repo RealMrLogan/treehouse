@@ -9,7 +9,8 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
 
 ## What it does
 
-- Users see the time, the battery and the apps an admin ticked. Settings, notifications, recents, safe mode, factory reset
+- Users see a home screen with a wallpaper, a clock, the Wi-Fi, the battery, a dock and pages of the apps an admin ticked.
+  Holding an app moves it. Settings, notifications, recents, safe mode, factory reset
   from the settings, new users and uninstalling are blocked. An approved app cannot open one that is not.
 - A new app stays hidden until an admin ticks it.
 - Approved apps can update themselves while the device is locked. Treehouse takes the place of Android's installer, and
@@ -63,6 +64,15 @@ twice a day, and devices pick that up by themselves. To add an app:
   `summary` and `icon`. If a release has more than one APK file, `file` is a pattern for the right name.
 
 A new category needs nothing more than its name.
+
+## The code
+
+`rules` holds what Treehouse decides: PINs, updates, the store's search, the look and the order of the home screen. It is
+plain Kotlin and knows nothing of Android. `device` controls Android: the lock, the apps and installing. `data` stores and
+downloads. `ui` draws. `MainActivity` picks the screen, and `TreehouseApp` creates and connects the parts. A test fails if a
+layer uses one that it should not know.
+
+The fonts are under the SIL Open Font License. Their licenses are in `app/src/main/assets/licenses` and in every APK file.
 
 ## Building
 
