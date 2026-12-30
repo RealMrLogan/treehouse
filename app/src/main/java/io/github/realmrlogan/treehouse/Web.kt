@@ -11,15 +11,26 @@ import java.security.MessageDigest
 object Web {
     /** The start of the answer. Closing it ends the connection. */
     @Throws(IOException::class)
-    fun open(address: String): InputStream = (URL(address).openConnection() as HttpURLConnection).run {
+    fun open(address: String): InputStream = connect(address, null).inputStream
+
+    /** The text at [address] and its version, or null if the server still has the version [known]. */
+    @Throws(IOException::class)
+    fun readIfNew(address: String, known: String?): Pair<String, String?>? {
+        val connection = connect(address, known)
+        if (connection.responseCode == HttpURLConnection.HTTP_NOT_MODIFIED) return null
+        return connection.inputStream.use { it.reader().readText() } to connection.getHeaderField("ETag")
+    }
+
+    private fun connect(address: String, known: String?) = (URL(address).openConnection() as HttpURLConnection).apply {
         connectTimeout = 20_000
         readTimeout = 20_000
         setRequestProperty("User-Agent", "Treehouse")
-        if (responseCode != HttpURLConnection.HTTP_OK) {
+        if (known != null) setRequestProperty("If-None-Match", known)
+        val unchanged = known != null && responseCode == HttpURLConnection.HTTP_NOT_MODIFIED
+        if (responseCode != HttpURLConnection.HTTP_OK && !unchanged) {
             disconnect()
             throw IOException("Answer $responseCode")
         }
-        inputStream
     }
 
     /** Copies [input] to [file] and returns its SHA-256. Fails as soon as there is more than [size] bytes. */

@@ -1,9 +1,9 @@
 package io.github.realmrlogan.treehouse
 
 /**
- * Checks the parent PIN and makes repeated wrong tries wait.
+ * Checks the admin PIN and makes repeated wrong tries wait.
  *
- * The wait is measured with the clock that starts at zero on every boot, because the date can be wrong until the tablet
+ * The wait is measured with the clock that starts at zero on every boot, because the date can be wrong until the device
  * is online. After a reboot, the whole wait starts again.
  */
 class PinGate(private val store: Store, private val clock: Clock) {
@@ -33,7 +33,7 @@ class PinGate(private val store: Store, private val clock: Clock) {
     fun tryPin(pin: String): Boolean {
         val hash = store.hash ?: return false
         if (waitLeft() > 0) return false
-        // Counted before the check, so that switching the tablet off during the check does not give a free try.
+        // Counted before the check, so that switching the device off during the check does not give a free try.
         store.wrongTries += 1
         store.lastWrongTry = clock.sinceBoot
         store.lastWrongBoot = clock.bootCount

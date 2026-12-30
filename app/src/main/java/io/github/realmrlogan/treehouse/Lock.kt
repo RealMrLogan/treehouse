@@ -8,7 +8,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.UserManager
 
-/** Everything that locks the tablet to Treehouse, and everything that undoes it. */
+/** Everything that locks the device to Treehouse, and everything that undoes it. */
 class Lock(private val context: Context) {
     private val policy = context.getSystemService(DevicePolicyManager::class.java)
     private val admin = ComponentName(context, AdminReceiver::class.java)
@@ -17,13 +17,13 @@ class Lock(private val context: Context) {
 
     val isOwner get() = policy.isDeviceOwnerApp(context.packageName)
 
-    /** The command a parent runs once on a computer. */
+    /** The command an admin runs once on a computer. */
     val setupCommand get() = "adb shell dpm set-device-owner ${admin.flattenToShortString()}"
 
-    /** Prepares kids mode. The activity then starts it with startLockTask. */
+    /** Prepares user mode. The activity then starts it with startLockTask. */
     fun turnOn() {
         allowApproved()
-        // Home brings a child back to Treehouse. The power menu stays, so the tablet can be switched off.
+        // Home brings a user back to Treehouse. The power menu stays, so the device can be switched off.
         // Without the last one, an approved app could open any other app, such as the settings, on top of itself.
         policy.setLockTaskFeatures(
             admin,
@@ -35,29 +35,29 @@ class Lock(private val context: Context) {
         BLOCKED.forEach { policy.addUserRestriction(admin, it) }
         takeUpdates()
         SelfUpdate.schedule(context)
-        settings.kidsMode = true
+        settings.userMode = true
     }
 
-    /** Lets the approved apps open in kids mode, and closes any other. */
+    /** Lets the approved apps open in user mode, and closes any other. */
     fun allowApproved() {
         policy.setLockTaskPackages(admin, (settings.approved + context.packageName).toTypedArray())
     }
 
-    /** Ends kids mode. Android closes lock mode by itself once no app is allowed to use it. */
+    /** Ends user mode. Android closes lock mode by itself once no app is allowed to use it. */
     fun turnOff() {
-        settings.kidsMode = false
+        settings.userMode = false
         if (!isOwner) return
         policy.setLockTaskPackages(admin, emptyArray())
         BLOCKED.forEach { policy.clearUserRestriction(admin, it) }
         setUpdates(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
-        // Treehouse stays the first app after a restart, so a child never sees the normal launcher before the lock is back.
+        // Treehouse stays the first app after a restart, so a user never sees the normal launcher before the lock is back.
         // Without a PIN there is nothing to lock, and the normal launcher takes over completely.
         val home = if (settings.hash == null) normalLauncher() else ComponentName(context, MainActivity::class.java)
         home?.let(::makeHome)
     }
 
-    /** Gives up control of the tablet. Only a computer can set it up again. */
-    @Suppress("DEPRECATION") // Android has no other way to do this without erasing the tablet.
+    /** Gives up control of the device. Only a computer can set it up again. */
+    @Suppress("DEPRECATION") // Android has no other way to do this without erasing the device.
     fun removeOwner() {
         turnOff()
         clearHome()
@@ -74,7 +74,7 @@ class Lock(private val context: Context) {
         )
     }
 
-    /** Sends app files to [UpdateActivity]. Android's own installer cannot open in kids mode. */
+    /** Sends app files to [UpdateActivity]. Android's own installer cannot open in user mode. */
     private fun takeUpdates() {
         setUpdates(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
         val apk = IntentFilter(Intent.ACTION_VIEW).apply {

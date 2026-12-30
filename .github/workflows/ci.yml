@@ -73,7 +73,7 @@ jobs:
           name: treehouse
           path: treehouse-*.apk
 
-  # Tablets install releases by themselves, so a version that cannot lock or unlock must never be published.
+  # Devices install releases by themselves, so a version that cannot lock or unlock must never be published.
   check:
     needs: sign
     runs-on: ubuntu-latest
@@ -103,9 +103,9 @@ jobs:
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-37.0;default;x86_64"
           yes | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
-          echo no | "$tools/avdmanager" create avd --name tablet --package "$image"
+          echo no | "$tools/avdmanager" create avd --name phone --package "$image"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot \
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
           emulator=$!
           for _ in $(seq 300); do

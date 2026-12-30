@@ -20,17 +20,17 @@ import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
 
-/** What a child sees: the time, the battery and the approved apps. Lock mode hides Android's own status bar. */
+/** What a user sees: the time, the battery and the approved apps. Lock mode hides Android's own status bar. */
 @SuppressLint("ViewConstructor") // Never created from a layout file.
-class KidsScreen(
+class HomeScreen(
     context: Context,
-    parents: () -> Unit,
+    admin: () -> Unit,
     store: () -> Unit,
     private val open: (App) -> Unit,
 ) : LinearLayout(context) {
-    private val battery = TextView(context).apply { textSize = 20f }
+    private val battery = TextView(context).apply { textSize = 16f }
     private val empty = TextView(context).apply {
-        setText(R.string.kids_empty)
+        setText(R.string.home_empty)
         textSize = 22f
         gravity = Gravity.CENTER
         visibility = GONE
@@ -45,16 +45,23 @@ class KidsScreen(
         fitsSystemWindows = true
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(24), dp(12), dp(24), dp(12))
-            addView(TextClock(context).apply { textSize = 28f }, LayoutParams(0, WRAP_CONTENT, 1f))
+            setPadding(dp(16), dp(12), dp(8), dp(12))
+            addView(TextClock(context).apply {
+                textSize = 28f
+                isSingleLine = true
+            }, LayoutParams(0, WRAP_CONTENT, 1f))
             addView(battery)
             addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
                 setText(R.string.store)
+                minWidth = 0
+                minimumWidth = 0
                 setOnClickListener { store() }
             })
             addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
-                setText(R.string.parents)
-                setOnClickListener { parents() }
+                setText(R.string.admin)
+                minWidth = 0
+                minimumWidth = 0
+                setOnClickListener { admin() }
             })
         }, MATCH_PARENT, WRAP_CONTENT)
         addView(empty, LayoutParams(MATCH_PARENT, 0, 1f))
@@ -98,12 +105,15 @@ class KidsScreen(
     }
 }
 
+/** Android's own border between a phone and a tablet. */
+val View.isPhone get() = resources.configuration.smallestScreenWidthDp < 600
+
 fun tileGrid(context: Context) = GridView(context).apply {
     numColumns = GridView.AUTO_FIT
-    columnWidth = dp(168)
-    stretchMode = GridView.STRETCH_SPACING_UNIFORM
+    columnWidth = dp(if (isPhone) 104 else 168)
+    stretchMode = GridView.STRETCH_COLUMN_WIDTH
     verticalSpacing = dp(24)
-    setPadding(dp(16), dp(24), dp(16), dp(24))
+    setPadding(dp(8), dp(24), dp(8), dp(24))
     clipToPadding = false
 }
 
@@ -111,14 +121,15 @@ fun tileGrid(context: Context) = GridView(context).apply {
 @SuppressLint("ViewConstructor") // Never created from a layout file.
 class Tile(context: Context) : LinearLayout(context) {
     private val icon = ImageView(context)
-    private val name = label(18f)
-    private val status = label(16f)
+    private val name = label(if (isPhone) 14f else 18f)
+    private val status = label(if (isPhone) 12f else 16f)
 
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(dp(8), dp(12), dp(8), dp(12))
-        addView(icon, dp(104), dp(104))
+        val size = dp(if (isPhone) 64 else 104)
+        addView(icon, size, size)
         addView(name)
         addView(status)
     }

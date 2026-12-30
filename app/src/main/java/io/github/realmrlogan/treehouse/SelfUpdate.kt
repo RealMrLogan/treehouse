@@ -61,7 +61,7 @@ class SelfUpdate(private val context: Context) {
                 ?.getString("browser_download_url")
         }
 
-        /** Checks twice a day, but only while nobody has used the tablet for a while: installing closes the app. */
+        /** Checks twice a day, but only while nobody has used the device for a while: installing closes the app. */
         fun schedule(context: Context) {
             val jobs = context.getSystemService(JobScheduler::class.java)
             if (jobs.getPendingJob(JOB) != null) return

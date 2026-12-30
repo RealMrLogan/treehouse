@@ -17,7 +17,7 @@ import java.io.IOException
 import kotlin.concurrent.thread
 
 /**
- * Takes the place of Android's installer in kids mode. An approved app that offers its own update hands the file to
+ * Takes the place of Android's installer in user mode. An approved app that offers its own update hands the file to
  * this screen, which installs it without questions. Anything but a newer version of an approved app is refused.
  */
 class UpdateActivity : Activity() {
@@ -49,7 +49,7 @@ class UpdateActivity : Activity() {
         registerReceiver(installed, IntentFilter(ACTION_INSTALLED), RECEIVER_NOT_EXPORTED)
         val file = intent.data
         val lock = Lock(this)
-        if (file == null || !lock.isOwner || !Settings(this).kidsMode) return finish()
+        if (file == null || !lock.isOwner || !Settings(this).userMode) return finish()
         // Leaving halfway would hide the result.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
             if (updating == null) finish()

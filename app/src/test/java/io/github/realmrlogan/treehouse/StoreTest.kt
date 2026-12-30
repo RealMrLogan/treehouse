@@ -17,7 +17,8 @@ class StoreTest {
         apk: String = "apps/$name.apk",
         sha256: String = "a".repeat(64),
         icon: String = "null",
-    ) = """{"packageName":"$id","name":"$name","versionCode":3,"summary":"Fun","icon":$icon,"apk":"$apk","sha256":"$sha256","size":9}"""
+        more: String = "",
+    ) = """{"packageName":"$id","name":"$name","versionCode":3,"summary":"Fun","icon":$icon,"apk":"$apk","sha256":"$sha256","size":9$more}"""
 
     private fun parse(vararg entries: String, format: Int = 1) =
         Store.parse("""{"format":$format,"apps":[${entries.joinToString()}]}""", address)
@@ -42,15 +43,32 @@ class StoreTest {
     }
 
     @Test
-    fun `one bad entry rejects the catalog`() {
-        listOf(
-            { parse(entry("Hop"), format = 2) },
-            { parse(entry("Hop"), entry("x", id = "../x")) },
-            { parse(entry("Hop"), entry("x", sha256 = "short")) },
-            { parse(entry("Hop"), entry("x", apk = "https://elsewhere.example/x.apk")) },
-            { parse(entry("Hop"), entry("x", apk = "http://store.example/x.apk")) },
-            { parse(entry("Hop"), "{}") },
-        ).forEach { assertThrows(JSONException::class.java) { it() } }
+    fun `a bad entry is left out`() {
+        val bad = listOf(
+            entry("x", id = "../x"),
+            entry("x", sha256 = "short"),
+            entry("x", apk = "http://elsewhere.example/x.apk"),
+            entry("x", apk = "file:///x.apk"),
+            "{}",
+        )
+        assertEquals(listOf("Hop"), parse(entry("Hop"), *bad.toTypedArray()).map { it.name })
+        assertThrows(JSONException::class.java) { parse(*bad.toTypedArray()) }
+        assertThrows(JSONException::class.java) { parse(entry("Hop"), format = 2) }
+    }
+
+    @Test
+    fun `an app may be on another secure server`() =
+        assertEquals("https://files.example/x.apk", parse(entry("x", apk = "https://files.example/x.apk")).single().apk)
+
+    @Test
+    fun `apps are found by category and by every word of the search`() {
+        val apps = parse(entry("Hop"), entry("Maps", more = ""","category":"Travel" """))
+        assertEquals(listOf("Games", "Travel"), StoreApp.categories(apps))
+        fun found(search: String, category: String?) = apps.filter { it.matches(search, category) }.map { it.name }
+        assertEquals(listOf("Hop", "Maps"), found("", null))
+        assertEquals(listOf("Maps"), found("", "Travel"))
+        assertEquals(listOf("Hop"), found(" fun HO ", null))
+        assertEquals(emptyList<String>(), found("hop", "Travel"))
     }
 
     @Test

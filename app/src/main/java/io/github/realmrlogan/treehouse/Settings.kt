@@ -28,14 +28,14 @@ class Settings(context: Context) : PinGate.Store {
         set(value) = save { putInt("last_wrong_boot", value) }
 
     /**
-     * True while the tablet should be locked. A parent's exit counts only until the next restart, because it is stored
+     * True while the device should be locked. An admin's exit counts only until the next restart, because it is stored
      * with the number of that boot.
      */
-    var kidsMode: Boolean
+    var userMode: Boolean
         get() = prefs.getInt("exit_boot", NEVER) != clock.bootCount
         set(value) = save { putInt("exit_boot", if (value) NEVER else clock.bootCount) }
 
-    /** Package names of the apps a parent approved. */
+    /** Package names of the apps an admin approved. */
     var approved: Set<String>
         get() = prefs.getStringSet("approved", null).orEmpty().toSet()
         set(value) = save { putStringSet("approved", value) }

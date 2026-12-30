@@ -12,7 +12,7 @@ class App(val packageName: String, val name: String, val icon: Drawable)
 class Apps(private val context: Context) {
     private val packages: PackageManager = context.packageManager
 
-    /** Apps a parent can approve, by name. Reads every icon, so call it off the main thread. */
+    /** Apps an admin can approve, by name. Reads every icon, so call it off the main thread. */
     fun installed(): List<App> {
         // Approving Android's own settings would open a way around every block.
         val never = find(Intent(ACTION_SETTINGS)).map { it.activityInfo.packageName }.toSet() + context.packageName

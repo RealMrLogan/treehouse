@@ -15,30 +15,41 @@ class StoreApp(
     val packageName: String,
     val name: String,
     val summary: String,
+    val category: String,
     val version: Long,
     val icon: String?,
     val apk: String,
     val sha256: String,
     val size: Long,
-)
+) {
+    fun matches(search: String, category: String?) = (category == null || category == this.category) &&
+        search.trim().split(' ').all { name.contains(it, ignoreCase = true) || summary.contains(it, ignoreCase = true) }
 
-/** The apps that can be downloaded: the games of the Toybox project. Call all of it off the main thread. */
+    companion object {
+        fun categories(apps: List<StoreApp>) = apps.map { it.category }.distinct().sortedBy { it.lowercase() }
+    }
+}
+
+/** The apps that can be downloaded. Call all of it off the main thread. */
 class Store(private val context: Context) {
     private val saved = File(context.filesDir, "store.json")
+    private val version = File(context.filesDir, "store.version")
 
     /** The current catalog, or the last good one while there is no connection, or null without either. */
     fun apps(): List<StoreApp>? = try {
-        val text = Web.open(BuildConfig.STORE_URL).use { it.reader().readText() }
-        parse(text, BuildConfig.STORE_URL).also { saved.writeText(text) }
+        val old = savedApps()
+        val new = Web.readIfNew(BuildConfig.STORE_URL, if (old != null && version.exists()) version.readText() else null)
+        if (new == null) old else parse(new.first, BuildConfig.STORE_URL).also { keep(new.first, new.second) }
     } catch (e: IOException) {
         Log.w(TAG, "No answer from the store", e)
-        lastApps()
+        savedApps()
     } catch (e: JSONException) {
         Log.w(TAG, "The store sent something unexpected", e)
-        lastApps()
+        savedApps()
     }
 
-    private fun lastApps(): List<StoreApp>? = try {
+    /** The last good catalog, without asking the server. */
+    fun savedApps(): List<StoreApp>? = try {
         parse(saved.readText(), BuildConfig.STORE_URL)
     } catch (_: IOException) {
         null
@@ -46,20 +57,33 @@ class Store(private val context: Context) {
         null
     }
 
-    /** The icon, kept on the tablet. Its address changes whenever the picture does. */
-    fun icon(app: StoreApp): Bitmap? {
+    private fun keep(text: String, tag: String?) = synchronized(lock) {
+        // Without a version, a catalog that was only half written is downloaded again.
+        version.delete()
+        saved.writeText(text)
+        if (tag != null) version.writeText(tag)
+    }
+
+    /** The icon at about [pixels] wide, kept on the device. Its address changes whenever the picture does. */
+    fun icon(app: StoreApp, pixels: Int): Bitmap? {
         val address = app.icon ?: return null
         val file = File(context.cacheDir, "icon-${app.packageName}-${address.substringAfterLast('/')}")
         try {
             if (!file.exists()) {
-                val part = File(context.cacheDir, "icon.part")
-                Web.open(address).use { Web.save(it, part, MAX_ICON) {} }
-                part.renameTo(file)
+                val part = File.createTempFile("icon", ".part", context.cacheDir)
+                try {
+                    Web.open(address).use { Web.save(it, part, MAX_ICON) {} }
+                    part.renameTo(file)
+                } finally {
+                    part.delete()
+                }
             }
         } catch (e: IOException) {
             Log.w(TAG, "No icon for ${app.packageName}", e)
         }
-        return BitmapFactory.decodeFile(file.path)
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, size)
+        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = size.outWidth / pixels })
     }
 
     /** Downloads [app], checks it and hands it to Android, which sends the result to [action]. */
@@ -77,7 +101,7 @@ class Store(private val context: Context) {
         }
     }
 
-    /** Brings the installed apps from the store up to date. An app that was only approved is left for a child to get. */
+    /** Brings the installed apps from the store up to date. An app that was only approved is left for a user to get. */
     fun update() {
         val installer = Installer(context)
         val approved = Settings(context).approved
@@ -96,6 +120,10 @@ class Store(private val context: Context) {
         private const val TAG = "Treehouse"
         private const val MAX_ICON = 4_000_000L
 
+        /** Toybox's catalog has no categories, because it holds only games. */
+        private const val NO_CATEGORY = "Games"
+        private val lock = Any()
+
         /** Nobody listens to this. A failed update shows in Android's log, and the next check tries again. */
         private const val ACTION_UPDATED = "io.github.realmrlogan.treehouse.STORE_UPDATED"
 
@@ -105,14 +133,22 @@ class Store(private val context: Context) {
         private val PACKAGE = Regex("[a-zA-Z]\\w*(\\.[a-zA-Z]\\w*)+")
         private val SHA256 = Regex("[0-9a-f]{64}")
 
-        /** Reads the catalog at [address]. One bad entry rejects all of it, so that it never replaces a good one. */
+        /** Reads the catalog at [address]. A bad entry is left out, so that it cannot take hundreds of others with it. */
         @Throws(JSONException::class)
         fun parse(text: String, address: String): List<StoreApp> {
             val json = JSONObject(text)
             if (json.getInt("format") != 1) throw JSONException("Unknown format")
             val base = URI(address)
             val apps = json.getJSONArray("apps")
-            return (0 until apps.length()).map { app(apps.getJSONObject(it), base) }
+            val good = (0 until apps.length()).mapNotNull {
+                try {
+                    app(apps.getJSONObject(it), base)
+                } catch (_: JSONException) {
+                    null
+                }
+            }
+            if (good.isEmpty() && apps.length() > 0) throw JSONException("No usable apps")
+            return good
                 .filter { it.packageName !in LEFT_OUT }
                 .distinctBy { it.packageName }
                 .sortedBy { it.name.lowercase() }
@@ -122,6 +158,7 @@ class Store(private val context: Context) {
             packageName = json.getString("packageName").also { check(PACKAGE.matches(it), "packageName") },
             name = json.getString("name").also { check(it.isNotBlank(), "name") },
             summary = json.optString("summary"),
+            category = json.optString("category").trim().ifEmpty { NO_CATEGORY },
             version = json.getLong("versionCode").also { check(it > 0, "versionCode") },
             icon = if (json.isNull("icon")) null else resolve(base, json.getString("icon")),
             apk = resolve(base, json.getString("apk")),
@@ -129,14 +166,15 @@ class Store(private val context: Context) {
             size = json.getLong("size").also { check(it > 0, "size") },
         )
 
-        /** Everything has to come from the catalog's own server. */
+        /** Apps may be on other servers, because their SHA-256 is checked. Only a test catalog may use plain HTTP. */
         private fun resolve(base: URI, path: String): String {
             val address = try {
                 base.resolve(path)
             } catch (_: IllegalArgumentException) {
                 throw JSONException("Bad address")
             }
-            check(address.scheme == base.scheme && address.authority == base.authority, "address")
+            val sameServer = address.scheme == base.scheme && address.authority == base.authority
+            check(address.host != null && (address.scheme == "https" || sameServer), "address")
             return address.toString()
         }
 

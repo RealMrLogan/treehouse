@@ -1,30 +1,30 @@
 # Treehouse
 
-A locked-down launcher for kids' tablets running LineageOS. Kids see only the apps a parent approved. Everything else is
-behind a parent PIN.
+A locked-down launcher for shared devices running LineageOS. Users see only the apps an admin approved. Everything else is
+behind an admin PIN.
 
-**Early version.** The checks run on an Android 17 emulator. It has not been tried on a real tablet yet.
+**Early version.** The checks run on an Android 17 emulator. It has not been tried on a real device yet.
 
 It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no dependencies beyond Kotlin's own library.
 
 ## What it does
 
-- Kids see the time, the battery and the apps a parent ticked. Settings, notifications, recents, safe mode, factory reset
+- Users see the time, the battery and the apps an admin ticked. Settings, notifications, recents, safe mode, factory reset
   from the settings, new users and uninstalling are blocked. An approved app cannot open one that is not.
-- A new app stays hidden until a parent ticks it.
-- Approved apps can update themselves while the tablet is locked. Treehouse takes the place of Android's installer, and
+- A new app stays hidden until an admin ticks it.
+- Approved apps can update themselves while the device is locked. Treehouse takes the place of Android's installer, and
   accepts only newer versions of approved apps.
-- Kids can download apps from the Store page without the PIN, but only those a parent ticked. It offers the games of
+- Users can download apps from the Store page without the PIN, but only those an admin ticked. It offers the games of
   [Toybox](https://github.com/RealMrLogan/toybox), checks every download against the catalog, and keeps the installed ones
-  up to date while nobody uses the tablet. The Toybox app is not needed.
+  up to date while nobody uses the device. The Toybox app is not needed.
 - Treehouse updates itself from its [releases](https://github.com/RealMrLogan/treehouse/releases) while nobody uses the
-  tablet, or when a parent taps "Update Treehouse".
+  device, or when an admin taps "Update Treehouse".
 
-Still to come: Wi-Fi, volume and brightness in the parent settings.
+Still to come: Wi-Fi, volume and brightness in the admin settings.
 
-## Set up a tablet
+## Set up a device
 
-You need a computer with `adb`, USB debugging on, and no accounts on the tablet. Download the APK file from the
+You need a computer with `adb`, USB debugging on, and no accounts on the device. Download the APK file from the
 [latest release](https://github.com/RealMrLogan/treehouse/releases/latest), then:
 
 ```sh
@@ -32,20 +32,20 @@ adb install treehouse-*.apk
 adb shell dpm set-device-owner io.github.realmrlogan.treehouse/.AdminReceiver
 ```
 
-Open Treehouse and choose a parent PIN. The tablet locks right after that. To choose the apps, tap Parents, enter the PIN,
+Open Treehouse and choose an admin PIN. The device locks right after that. To choose the apps, tap Admin, enter the PIN,
 then tap "Choose apps".
 
 ## Get back in
 
-- **With the PIN:** tap Parents, enter it, then tap "Exit to the normal launcher". After a restart, the tablet is locked again.
-- **Without the PIN:** connect the tablet to a computer that it already trusts and run the command below. It ends kids mode
+- **With the PIN:** tap Admin, enter it, then tap "Exit to the normal launcher". After a restart, the device is locked again.
+- **Without the PIN:** connect the device to a computer that it already trusts and run the command below. It ends user mode
   and clears the PIN. Other apps cannot do this.
 
   ```sh
   adb shell am broadcast --include-stopped-packages -n io.github.realmrlogan.treehouse/.RecoveryReceiver
   ```
 
-- **If Treehouse itself is broken:** install a repaired version with `adb install -r`, or erase the tablet. Test builds
+- **If Treehouse itself is broken:** install a repaired version with `adb install -r`, or erase the device. Test builds
   (`adb install -t`) can also be removed with
   `adb shell dpm remove-active-admin io.github.realmrlogan.treehouse/.AdminReceiver`.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: check-lock.sh new.apk [current.apk]
-# Sets up a tablet as a parent would, updates it to the new version, and checks every way in and out.
+# Sets up a device as an admin would, updates it to the new version, and checks every way in and out.
 set -euo pipefail
 
 new=$1
@@ -69,7 +69,7 @@ expect_lock LOCKED "after choosing a PIN"
 adb install -r "$new"
 expect_lock LOCKED "after the update"
 open
-tap Parents
+tap Admin
 enter_pin
 tap "Exit to the normal launcher"
 expect_lock NONE "after leaving with the PIN"

@@ -9,8 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
@@ -37,6 +35,7 @@ class MainActivity : Activity() {
     /** Apart from the others, so that a slow connection never holds up the PIN. */
     private val network = Executors.newSingleThreadExecutor()
     private val downloads = Executors.newSingleThreadExecutor()
+    private lateinit var icons: Icons
 
     /** The apps being downloaded, or whose download failed. Only for the main thread. */
     private val progress = mutableMapOf<String, Progress>()
@@ -66,6 +65,7 @@ class MainActivity : Activity() {
         settings = Settings(this)
         gate = PinGate(settings, DeviceClock(this))
         store = Store(this)
+        icons = Icons(store, resources)
         registerReceiver(installed, IntentFilter(ACTION_INSTALLED), RECEIVER_NOT_EXPORTED)
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
     }
@@ -75,7 +75,7 @@ class MainActivity : Activity() {
         showFirstScreen()
     }
 
-    /** The Home button brings a child back from any screen. */
+    /** The Home button brings a user back from any screen. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // Android refuses to lock an activity that is not in front, so this waits until now.
-        if (lock.isOwner && settings.kidsMode && gate.hasPin) startKidsMode()
+        if (lock.isOwner && settings.userMode && gate.hasPin) startUserMode()
     }
 
     override fun onStop() {
@@ -98,24 +98,25 @@ class MainActivity : Activity() {
         super.onDestroy()
         unregisterReceiver(installed)
         listOf(background, network, downloads).forEach { it.shutdown() }
+        icons.close()
     }
 
     private fun showFirstScreen(): Unit = when {
         !lock.isOwner -> showSetup()
-        // Never lock the tablet before there is a PIN to unlock it.
-        !gate.hasPin -> choosePin { enterKidsMode() }
-        settings.kidsMode -> showKids()
+        // Never lock the device before there is a PIN to unlock it.
+        !gate.hasPin -> choosePin { enterUserMode() }
+        settings.userMode -> showHome()
         // After an exit, the Home button passes through here on its way to the normal launcher.
         intent.hasCategory(Intent.CATEGORY_HOME) -> lock.openNormalLauncher()
         else -> askPin(cancel = ::leave) { showAdmin() }
     }
 
-    private fun enterKidsMode() {
-        startKidsMode()
-        showKids()
+    private fun enterUserMode() {
+        startUserMode()
+        showHome()
     }
 
-    private fun startKidsMode() {
+    private fun startUserMode() {
         lock.turnOn()
         val state = getSystemService(ActivityManager::class.java).lockTaskModeState
         if (state == ActivityManager.LOCK_TASK_MODE_NONE) startLockTask()
@@ -132,11 +133,11 @@ class MainActivity : Activity() {
         button(R.string.setup_exit) { lock.openNormalLauncher() }
     }
 
-    private fun showKids() {
+    private fun showHome() {
         onBack = {}
-        val screen = KidsScreen(
+        val screen = HomeScreen(
             this,
-            parents = { askPin(cancel = ::showKids) { showAdmin() } },
+            admin = { askPin(cancel = ::showHome) { showAdmin() } },
             store = ::showStore,
         ) { Apps(this).open(it.packageName) }
         setContentView(screen)
@@ -146,11 +147,12 @@ class MainActivity : Activity() {
     }
 
     private fun showStore() {
-        onBack = ::showKids
+        onBack = ::showHome
         val installer = Installer(this)
         val screen = StoreScreen(
             this,
-            back = ::showKids,
+            icons,
+            back = ::showHome,
             status = { app ->
                 progress[app.packageName]?.label
                     ?: getString(if (installer.installedVersion(app.packageName) == null) R.string.store_get else R.string.store_open)
@@ -164,7 +166,7 @@ class MainActivity : Activity() {
         }
         setContentView(screen)
         refresh = screen::refresh
-        loadStore(screen, { apps -> screen.show(apps?.filter { it.packageName in settings.approved }) }, screen::setIcon)
+        loadStore(screen) { apps -> screen.show(apps?.filter { it.packageName in settings.approved }) }
     }
 
     private fun download(app: StoreApp) {
@@ -187,26 +189,31 @@ class MainActivity : Activity() {
 
     private fun report(name: String, state: Progress?) {
         if (state == null) progress -= name else progress[name] = state
-        // The kids' own screen only cares about finished downloads.
+        // The home screen only cares about finished downloads.
         if (state == null || contentIsStore()) refresh()
     }
 
     private fun contentIsStore() = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) is StoreScreen
 
-    /** Reads the catalog, then the icons one by one. Stops when [screen] is gone. */
-    private fun loadStore(
-        screen: View,
-        show: (List<StoreApp>?) -> Unit,
-        setIcon: (StoreApp, Drawable) -> Unit,
-        wanted: (StoreApp) -> Boolean = { it.packageName in settings.approved },
-    ) = network.execute {
-        val apps = store.apps()
-        runOnUiThread { if (screen.isAttachedToWindow) show(apps) }
-        apps.orEmpty().filter(wanted).forEach { app ->
-            if (!screen.isAttachedToWindow) return@execute
-            val icon = store.icon(app) ?: return@forEach
-            runOnUiThread { if (screen.isAttachedToWindow) setIcon(app, BitmapDrawable(resources, icon)) }
+    /** Shows the last catalog at once, then the current one. Null means that there is neither. */
+    private fun loadStore(screen: View, show: (List<StoreApp>?) -> Unit) = network.execute {
+        fun send(apps: List<StoreApp>?) = runOnUiThread { if (screen.isAttachedToWindow) show(apps) }
+        store.savedApps()?.let(::send)
+        send(store.apps())
+    }
+
+    private fun showStoreApproval() {
+        onBack = ::showAdmin
+        val screen = StoreApprovalScreen(this, icons, back = ::showAdmin, approved = { settings.approved }) { names, approve ->
+            approve(names, approve)
         }
+        setContentView(screen)
+        loadStore(screen, screen::show)
+    }
+
+    private fun approve(names: Set<String>, approve: Boolean) {
+        settings.approved = if (approve) settings.approved + names else settings.approved - names
+        if (settings.userMode) lock.allowApproved()
     }
 
     private fun showApps() = show(onBack = ::showAdmin) {
@@ -216,50 +223,20 @@ class MainActivity : Activity() {
         addView(list)
         button(R.string.done) { showAdmin() }
         loadApps(list) { apps ->
-            apps.forEach { list.addView(approval(it.packageName, it.name).apply { setIcon(it.icon) }) }
-            addStore(list, apps.map { it.packageName }.toSet())
+            apps.forEach { list.addView(approval(it)) }
         }
     }
 
-    /** Below the installed apps: those a parent can approve before a child downloads them. */
-    private fun addStore(list: LinearLayout, installed: Set<String>) {
-        val message = TextView(this).apply {
-            setText(R.string.store_loading)
-            textSize = 20f
-            setPadding(0, dp(24), 0, dp(8))
-        }
-        list.addView(message)
-        val boxes = mutableMapOf<String, CheckBox>()
-        loadStore(
-            list,
-            show = { apps ->
-                message.setText(if (apps == null) R.string.store_no_answer else R.string.store_section)
-                apps.orEmpty().filter { it.packageName !in installed }.forEach {
-                    val label = if (it.summary.isEmpty()) it.name else getString(R.string.store_app, it.name, it.summary)
-                    boxes[it.packageName] = approval(it.packageName, label).also(list::addView)
-                }
-            },
-            setIcon = { app, icon -> boxes[app.packageName]?.setIcon(icon) },
-            wanted = { it.packageName !in installed },
-        )
-    }
-
-    private fun CheckBox.setIcon(icon: Drawable) {
-        icon.setBounds(0, 0, dp(48), dp(48))
-        setCompoundDrawablesRelative(icon, null, null, null)
-    }
-
-    private fun approval(name: String, label: String) = CheckBox(this).apply {
-        text = label
+    private fun approval(app: App) = CheckBox(this).apply {
+        text = app.name
         textSize = 20f
         minWidth = dp(320)
         minHeight = dp(64)
         compoundDrawablePadding = dp(16)
-        isChecked = name in settings.approved
-        setOnCheckedChangeListener { _, checked ->
-            settings.approved = if (checked) settings.approved + name else settings.approved - name
-            if (settings.kidsMode) lock.allowApproved()
-        }
+        app.icon.setBounds(0, 0, dp(48), dp(48))
+        setCompoundDrawablesRelative(app.icon, null, null, null)
+        isChecked = app.packageName in settings.approved
+        setOnCheckedChangeListener { _, checked -> approve(setOf(app.packageName), checked) }
     }
 
     /** Reads the installed apps in the background, and drops the result if [screen] is gone by then. */
@@ -268,10 +245,11 @@ class MainActivity : Activity() {
         runOnUiThread { if (screen.isAttachedToWindow) show(apps) }
     }
 
-    private fun showAdmin(): Unit = show(onBack = ::enterKidsMode) {
+    private fun showAdmin(): Unit = show(onBack = ::enterUserMode) {
         title(getString(R.string.admin_title))
-        button(R.string.admin_kids) { enterKidsMode() }
+        button(R.string.admin_back) { enterUserMode() }
         button(R.string.admin_apps) { showApps() }
+        button(R.string.admin_store) { showStoreApproval() }
         button(R.string.admin_pin) { choosePin(cancel = ::showAdmin) { showAdmin() } }
         button(R.string.admin_update) { update(it) }
         button(R.string.admin_exit) { leave() }
@@ -397,7 +375,7 @@ class MainActivity : Activity() {
 
 fun View.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-/** A number pad of its own, so that no keyboard app has to be allowed in kids mode. */
+/** A number pad of its own, so that no keyboard app has to be allowed in user mode. */
 @SuppressLint("ViewConstructor") // Never created from a layout file.
 class PinPad(
     activity: Activity,
