@@ -47,5 +47,20 @@ class FdroidTest(unittest.TestCase):
         self.assertEqual("https://f-droid.org/repo/games.hop/en-US/icon_a%3D.png", entry["icon"])
 
 
+class IconTest(unittest.TestCase):
+    def test_takes_the_sharpest_picture_of_the_right_icon(self):
+        badging = "package: name='a.b' versionCode='1'\napplication: label='B' icon='res/i.xml'"
+        resources = """
+    resource 0x1 mipmap/other
+      (xxxhdpi) (file) res/x.png type=PNG
+    resource 0x2 mipmap/icon
+      (mdpi) (file) res/m.png type=PNG
+      (xxhdpi) (file) res/l.webp type=WEBP
+      (hdpi) (file) res/h.png type=PNG
+      (anydpi-v26) (file) res/i.xml type=XML"""
+        self.assertEqual("res/l.webp", catalog.largest_picture(badging, resources))
+        self.assertIsNone(catalog.largest_picture(badging.replace("i.xml", "none.xml"), resources))
+
+
 if __name__ == "__main__":
     unittest.main()

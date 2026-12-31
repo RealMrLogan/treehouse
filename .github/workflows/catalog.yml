@@ -38,6 +38,11 @@ jobs:
             gh release create catalog --prerelease --target "$GITHUB_SHA" --title "Store catalog" \
               --notes "The list of apps in Treehouse's Store, rebuilt twice a day from catalog/apps.json."
           fi
+          # The icons go first, so that the list never names one that is not there yet.
+          gh release view catalog --json assets --jq '.assets[].name' > published.txt
+          for icon in icons/*; do
+            [ ! -f "$icon" ] || grep -qxF "$(basename "$icon")" published.txt || gh release upload catalog "$icon"
+          done
           cmp --silent old.json index.json || gh release upload catalog index.json --clobber
       # GitHub stops scheduled runs after 60 days without commits. This starts the 60 days again.
       - run: gh workflow enable catalog.yml
