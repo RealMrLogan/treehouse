@@ -69,6 +69,12 @@ class MainActivity : Activity() {
         wallpaper = Wallpaper(resources)
         downloads = StoreDownloads(this, treehouse.store) { onStoreChange() }
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
+        savedInstanceState?.let(setup::restore)
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        setup.save(state)
     }
 
     override fun onStart() {

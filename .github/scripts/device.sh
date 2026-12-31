@@ -48,7 +48,12 @@ expect_lock() {
   fail "Expected lock mode $1: $2"
 }
 
-open() { adb shell am start -W -n $app/.MainActivity > /dev/null; }
+# After a restart, Android's own lock screen comes up once Treehouse no longer keeps it away.
+open() {
+  adb shell am start -W -n $app/.MainActivity > /dev/null
+  sleep 3
+  adb shell wm dismiss-keyguard
+}
 
 wait_for_boot() {
   timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'

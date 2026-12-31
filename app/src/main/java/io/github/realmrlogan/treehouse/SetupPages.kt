@@ -50,6 +50,13 @@ class SetupPages(
         }
     }
 
+    /** Android may close Treehouse while an admin is in its settings. */
+    fun save(state: Bundle) = state.putString(PAGE, page.name)
+
+    fun restore(state: Bundle) {
+        page = Page.entries.firstOrNull { it.name == state.getString(PAGE) } ?: return
+    }
+
     /** Nothing may draw over the screen that comes next. */
     fun stop() {
         setup.onChange = {}
@@ -220,6 +227,8 @@ class SetupPages(
         ?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
 
     private companion object {
+        const val PAGE = "setup_page"
+
         /** To show the notification, and to find the port of this device's own wireless debugging. */
         val PERMISSIONS = arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.ACCESS_LOCAL_NETWORK)
     }
