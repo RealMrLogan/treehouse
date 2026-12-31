@@ -27,10 +27,9 @@ answer() {
   adb shell input keyevent KEYCODE_ENTER
 }
 
-adb shell locksettings set-disabled true
-adb shell svc power stayon true
-adb shell wm size 1200x1920
-adb shell wm density 224
+prepare_device
+# Its own notification would fold the one from Treehouse together.
+adb shell settings put system notification_cooldown_enabled 0
 adb install -t "$1"
 open
 tap "No computer."

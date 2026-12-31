@@ -64,3 +64,13 @@ become_owner() {
   adb shell dumpsys account | head -20
   fail "Android refused to make Treehouse the device owner"
 }
+
+# The size of a Fire HD 10, without a lock screen
+prepare_device() {
+  # Android's own launcher crashes in the emulator when the size changes, and its message would cover the screen.
+  adb shell settings put global hide_error_dialogs 1
+  adb shell locksettings set-disabled true
+  adb shell svc power stayon true
+  adb shell wm size 1200x1920
+  adb shell wm density 224
+}

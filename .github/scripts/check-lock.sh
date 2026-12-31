@@ -9,10 +9,7 @@ current=${2:-}
 [ -f "$current" ] || current=$new
 source "$(dirname "$0")/device.sh"
 
-adb shell locksettings set-disabled true
-adb shell svc power stayon true
-adb shell wm size 1200x1920
-adb shell wm density 224
+prepare_device
 adb install -t "$current"
 become_owner
 open
