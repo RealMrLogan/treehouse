@@ -32,7 +32,6 @@ prepare_device
 adb shell settings put system notification_cooldown_enabled 0
 adb install -t "$1"
 open
-sleep 5 # Android can still be busy with the new screen size, and a tap would get lost.
 tap "No computer."
 picture pairing-checks
 tap Start
@@ -43,7 +42,7 @@ adb shell am force-stop $app
 open
 tap "No computer."
 tap Start
-tap "Turn on wireless debugging"
+wait_for "Turn on wireless debugging"
 picture pairing-wireless
 tap "Open settings"
 sleep 3
@@ -61,17 +60,17 @@ sleep 20
 picture wrong-code
 adb shell cmd statusbar collapse
 open
-tap "That didn.t work"
+wait_for "That didn.t work"
 picture failed
 tap "Try again" # Android is still on the page for wireless debugging.
 tap "Pair device with pairing code"
 pairing_code
 answer "$code"
 tap "Treehouse is in control.*"
-tap "Choose an admin PIN"
+wait_for "Choose an admin PIN"
 picture paired
 enter_pin
-tap "Enter the new PIN again"
+wait_for "Enter the new PIN again"
 enter_pin
 expect_lock LOCKED "after setting up without a computer"
 [ "$(adb shell settings get global adb_wifi_enabled | tr -d '\r')" = 0 ] || fail "Wireless debugging is still on"

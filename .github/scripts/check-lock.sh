@@ -14,7 +14,7 @@ adb install -t "$current"
 become_owner
 open
 enter_pin
-tap "Enter the new PIN again" # Waits for the second question.
+wait_for "Enter the new PIN again"
 enter_pin
 expect_lock LOCKED "after choosing a PIN"
 
@@ -25,7 +25,7 @@ tap Admin
 enter_pin
 tap "Search all apps"
 adb shell input text cloc # Not the whole name, or the next tap would find the search itself.
-tap Clock
+tap_once Clock
 tap "Back to user mode"
 
 # The battery gets low in an approved app.
@@ -54,7 +54,7 @@ open
 tap Admin
 enter_pin
 tap Device
-tap "Exit user mode"
+tap_once "Exit user mode"
 expect_lock NONE "after leaving with the PIN"
 expect_normal_launcher
 
@@ -67,15 +67,15 @@ tap Admin
 enter_pin
 tap Device
 picture device
-tap "Exit user mode"
+tap_once "Exit user mode"
 expect_lock NONE "after leaving with the PIN again"
 expect_normal_launcher
 open
-tap "Admin PIN" # Treehouse has to stay open, although the Home button started it.
+wait_for "Admin PIN" # Treehouse has to stay open, although the Home button started it.
 enter_pin
 tap Device
 tap "Stop locking"
-tap "Stop locking this device."
+wait_for "Stop locking this device."
 tap "Stop locking"
 enter_pin
 expect_lock NONE "after giving up control"
@@ -88,17 +88,17 @@ done
 
 # The first setup once more, now with the new version.
 open
-tap "Set up Treehouse"
+wait_for "Set up Treehouse"
 picture setup
 tap "I ran the command"
-tap "Treehouse is not in control yet.*"
+wait_for "Treehouse is not in control yet.*"
 picture setup-too-early
 become_owner
 tap "I ran the command"
-tap "Choose an admin PIN"
+wait_for "Choose an admin PIN"
 picture choose-pin
 enter_pin
-tap "Enter the new PIN again"
+wait_for "Enter the new PIN again"
 enter_pin
 expect_lock LOCKED "after setting it up again"
 

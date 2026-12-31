@@ -5,31 +5,56 @@ app=io.github.realmrlogan.treehouse
 pin=2468
 
 fail() { echo "::error::$1"; adb logcat -d -b crash | tail -40; adb logcat -d -b events | grep "wm_.*treehouse" | tail -40; exit 1; }
-screen() { adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true; adb shell cat /data/local/tmp/screen.xml 2>/dev/null || true; }
+# Prints what is on the screen, or nothing if Android could not tell.
+screen() {
+  adb shell 'rm -f /data/local/tmp/screen.xml; uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1; cat /data/local/tmp/screen.xml 2> /dev/null' || true
+}
 
-# Prints the middle of the button or text $1
+# Prints the middle of the button or text $1 in the screen $2
 find_text() {
-  screen | grep -oE '<node [^>]*>' | grep -iE " text=\"$1\"" | head -1 |
+  printf '%s' "$2" | grep -oE '<node [^>]*>' | grep -iE " text=\"$1\"" | head -1 |
     sed -E 's/.* bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' |
     awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
 }
 
-tap() {
-  local at
-  echo "Tap '$1'"
+# Waits for the text $1. Sets $at to its middle and $seen to the whole screen.
+wait_for() {
   for _ in $(seq 30); do
-    at=$(find_text "$1" || true)
-    if [ -n "$at" ]; then
-      # shellcheck disable=SC2086 # Two numbers.
-      adb shell input tap $at
-      return
-    fi
+    seen=$(screen)
+    at=$(find_text "$1" "$seen" || true)
+    [ -z "$at" ] || return 0
     sleep 1
   done
   picture failure
   echo "On the screen instead:"
   screen | grep -oE ' (text|content-desc)="[^"]+"' || true
   fail "'$1' is not on the screen"
+}
+
+# For a tap that changes nothing that Android can tell, such as a switch, and for one that opens the normal launcher:
+# that crashes in the emulator after a moment, so there is no time to look at the screen in between.
+tap_once() {
+  echo "Tap '$1'"
+  wait_for "$1"
+  # shellcheck disable=SC2086 # Two numbers.
+  adb shell input tap $at
+}
+
+# Taps again if nothing happens: a busy emulator can lose a tap.
+tap() {
+  local before after
+  for _ in 1 2 3; do
+    tap_once "$1"
+    before=$seen
+    for _ in 1 2 3 4; do
+      after=$(screen)
+      [ -z "$after" ] || [ "$after" = "$before" ] || return 0
+      sleep 1
+    done
+    echo "::warning::Nothing happened after a tap on '$1'"
+  done
+  picture failure
+  fail "'$1' does nothing"
 }
 
 picture() { mkdir -p screens; adb exec-out screencap -p > "screens/$1.png" || true; }
