@@ -1,0 +1,74 @@
+name: Pairing check
+on:
+  push:
+    branches: [store-check]
+permissions:
+  contents: read
+jobs:
+  pairing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [check-updates]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install the Android platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
+      - run: ./gradlew :app:assembleDebug --console=plain
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # The tools otherwise disagree about where virtual devices live.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-37.0;default;x86_64"
+          yes | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --package "$image"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          emulator=$!
+          for _ in $(seq 300); do
+            kill -0 "$emulator" || exit 1
+            [ "$(timeout 5 "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && exit
+            sleep 2
+          done
+          exit 1
+      - run: .github/scripts/${{ matrix.script }}.sh app/build/outputs/apk/debug/app-debug.apk
+      - if: always()
+        run: adb logcat -d | grep -iE "treehouse|adbd|nsd|AdbDebugging" > logcat.txt || true
+      - if: failure()
+        run: tail -40 emulator.log
+      - if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob("screens/*.png")):
+              try:
+                  i = Image.open(f).convert("RGB")
+              except OSError:
+                  continue
+              i.thumbnail((480, 900)); o = io.BytesIO(); i.save(o, "JPEG", quality=60)
+              print("PICTURE", f.split("/")[1], base64.b64encode(o.getvalue()).decode())
+          P
+          tail -150 logcat.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens-${{ matrix.script }}
+          path: |
+            screens
+            emulator.log
+            logcat.txt
+
