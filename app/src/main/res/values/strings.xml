@@ -23,6 +23,8 @@
     <string name="wifi_off">Wi-Fi off</string>
     <string name="battery">%1$d%%</string>
     <string name="battery_charging">⚡ %1$d%%</string>
+    <string name="battery_low">Time to charge</string>
+    <string name="battery_low_note">The battery is at %1$d%%.</string>
     <string name="admin_apps">Apps</string>
     <string name="done">Done</string>
     <string name="update_running">Updating…</string>

@@ -1,0 +1,46 @@
+package io.github.realmrlogan.treehouse
+
+import android.app.ActivityManager
+import android.app.admin.DeviceAdminService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
+import io.github.realmrlogan.treehouse.device.Battery
+import io.github.realmrlogan.treehouse.rules.BatteryWarnings
+
+/**
+ * Warns of a low battery in user mode, over any app, because lock mode hides Android's own warning.
+ *
+ * Android tells only running apps about the battery. It keeps this service running by itself, from the moment Treehouse
+ * is in control of the device.
+ */
+class BatteryService : DeviceAdminService() {
+    private val warnings = BatteryWarnings()
+
+    private val changed = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = check()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val changes = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        registerReceiver(changed, changes)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        unregisterReceiver(changed)
+    }
+
+    private fun check() {
+        val battery = Battery.now(this) ?: return
+        val isLocked =
+            getSystemService(ActivityManager::class.java).lockTaskModeState == ActivityManager.LOCK_TASK_MODE_LOCKED
+        val isScreenOn = getSystemService(PowerManager::class.java).isInteractive
+        if (!warnings.isDue(battery.level, battery.isCharging, sees = isLocked && isScreenOn)) return
+        // Android lets the app in control of the device open a screen over another app.
+        startActivity(Intent(this, BatteryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

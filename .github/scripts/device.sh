@@ -48,6 +48,15 @@ expect_lock() {
   fail "Expected lock mode $1: $2"
 }
 
+expect_front() {
+  for _ in $(seq 20); do
+    adb shell dumpsys activity activities | grep "topResumedActivity=.*$1" > /dev/null && return
+    sleep 1
+  done
+  picture failure
+  fail "Expected $1 in front: $2"
+}
+
 open() { adb shell am start -W -n $app/.MainActivity > /dev/null; }
 
 # Waits until the normal launcher is in front. After a restart, Android's own lock screen comes up first.

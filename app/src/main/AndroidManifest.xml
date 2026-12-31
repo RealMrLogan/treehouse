@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- For the store and for Treehouse's own updates. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -66,6 +67,19 @@
             </intent-filter>
         </activity>
 
+        <!-- In a task of its own, so that the app below is back in front afterwards. It turns the way that app does. -->
+        <activity
+            android:name=".BatteryActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/battery_low"
+            android:launchMode="singleInstance"
+            android:screenOrientation="behind"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Treehouse.Card"
+            tools:ignore="DiscouragedApi" />
+
         <receiver
             android:name=".AdminReceiver"
             android:exported="true"
@@ -93,6 +107,16 @@
             android:name=".SelfUpdateJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Android itself keeps this running while Treehouse is in control of the device. -->
+        <service
+            android:name=".BatteryService"
+            android:exported="false"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_SERVICE" />
+            </intent-filter>
+        </service>
 
         <service
             android:name=".SetupService"
