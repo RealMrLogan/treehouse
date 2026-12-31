@@ -78,6 +78,11 @@ jobs:
     needs: sign
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every way in and out with a computer, and the setup without one
+        script: [check-lock, check-pairing]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -114,14 +119,14 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: Update, lock and unlock
-        run: .github/scripts/check-lock.sh new/*.apk current/*.apk
+      - name: Check on the device
+        run: .github/scripts/${{ matrix.script }}.sh new/*.apk current/*.apk
       - if: failure()
         run: tail -40 emulator.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.script }}
           path: |
             screens
             emulator.log
