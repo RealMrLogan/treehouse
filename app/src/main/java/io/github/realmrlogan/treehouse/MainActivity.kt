@@ -141,7 +141,10 @@ class MainActivity : Activity() {
     private fun showFirstScreen(): Unit = when {
         !lock.isOwner -> setup.show()
         // Never lock the device before there is a PIN to unlock it.
-        !treehouse.gate.hasPin -> pin.choose { enterUserMode() }
+        !treehouse.gate.hasPin -> pin.choose {
+            SetupService.cancel(this)
+            enterUserMode()
+        }
         settings.userMode -> showHome()
         // After an exit, the Home button passes through here on its way to the normal launcher.
         intent.hasCategory(Intent.CATEGORY_HOME) -> openNormalLauncher()
@@ -151,7 +154,6 @@ class MainActivity : Activity() {
     /** Treehouse is in control of the device now. */
     private fun startFirstPin() {
         setup.stop()
-        SetupService.cancel(this)
         showFirstScreen()
     }
 

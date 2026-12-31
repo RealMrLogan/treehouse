@@ -52,13 +52,22 @@ class SetupService : Service() {
         stopForeground(STOP_FOREGROUND_REMOVE)
         setup.state = if (problem == null) SelfSetup.State.Idle else SelfSetup.State.Failed(problem)
         if (problem == null) {
-            // Android lets the app in control of the device come to the front by itself.
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // Android lets the app in control of the device come to the front by itself, but the notifications can cover it.
+            startActivity(treehouseIntent())
+            sayDone()
         } else {
             ask(this, getString(problem.text))
         }
         stopSelf()
     }
+
+    private fun sayDone() {
+        val open = PendingIntent.getActivity(this, 0, treehouseIntent(), PendingIntent.FLAG_IMMUTABLE)
+        val done = notification(getString(R.string.pair_done)).setContentIntent(open).setAutoCancel(true).setOngoing(false)
+        manager(this).notify(QUESTION, done.build())
+    }
+
+    private fun treehouseIntent() = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     companion object {
         /** Shows the notification that takes the code. */

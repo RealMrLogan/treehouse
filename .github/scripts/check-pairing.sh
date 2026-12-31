@@ -66,6 +66,7 @@ tap "Try again" # Android is still on the page for wireless debugging.
 tap "Pair device with pairing code"
 pairing_code
 answer "$code"
+tap "Treehouse is in control.*"
 tap "Choose an admin PIN"
 picture paired
 enter_pin

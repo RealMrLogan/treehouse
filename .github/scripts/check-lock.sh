@@ -26,6 +26,7 @@ enter_pin
 tap Device
 tap "Exit user mode"
 expect_lock NONE "after leaving with the PIN"
+expect_normal_launcher
 
 adb reboot
 sleep 5
@@ -38,6 +39,7 @@ tap Device
 picture device
 tap "Exit user mode"
 expect_lock NONE "after leaving with the PIN again"
+expect_normal_launcher
 open
 tap "Admin PIN" # Treehouse has to stay open, although the Home button started it.
 enter_pin

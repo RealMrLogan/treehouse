@@ -48,11 +48,17 @@ expect_lock() {
   fail "Expected lock mode $1: $2"
 }
 
-# After a restart, Android's own lock screen comes up once Treehouse no longer keeps it away.
-open() {
-  adb shell am start -W -n $app/.MainActivity > /dev/null
-  sleep 3
-  adb shell wm dismiss-keyguard
+open() { adb shell am start -W -n $app/.MainActivity > /dev/null; }
+
+# Waits until the normal launcher is in front. After a restart, Android's own lock screen comes up first.
+expect_normal_launcher() {
+  for _ in $(seq 30); do
+    adb shell wm dismiss-keyguard
+    sleep 2
+    adb shell dumpsys activity activities | grep "topResumedActivity=.*launcher" > /dev/null && { sleep 3; return; }
+  done
+  picture failure
+  fail "The normal launcher did not open"
 }
 
 wait_for_boot() {

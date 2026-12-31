@@ -198,6 +198,7 @@
     <string name="pair_code">6-digit code</string>
     <string name="pair_running">Setting up</string>
     <string name="pair_running_note">This takes up to a minute. Stay on Wi-Fi.</string>
+    <string name="pair_done">Treehouse is in control. Tap here to choose your admin PIN.</string>
     <string name="pair_wrong">That code didn’t work. Tap “Pair device with pairing code” again and type the new one here.</string>
     <string name="pair_no_code">No code is open. Tap “Pair device with pairing code” and leave it on the screen while you type the code here.</string>
     <string name="pair_no_connection">Treehouse couldn’t connect. Switch “Wireless debugging” off and on, then type a new code here.</string>
