@@ -40,6 +40,22 @@ enter_pin() {
   tap OK
 }
 
+# Makes Treehouse crash for real. "am crash" does nothing to an app in control of the device.
+crash() {
+  local before after
+  adb root > /dev/null
+  sleep 3
+  adb wait-for-device
+  before=$(adb shell pidof $app)
+  adb shell kill -ABRT "$before"
+  for _ in $(seq 30); do
+    after=$(adb shell pidof $app || true)
+    [ -n "$after" ] && [ "$after" != "$before" ] && { sleep 5; return; }
+    sleep 1
+  done
+  fail "Treehouse did not restart after a crash: $before, then $after"
+}
+
 expect_lock() {
   for _ in $(seq 60); do
     adb shell dumpsys activity activities | grep "mLockTaskModeState=$1" > /dev/null && return

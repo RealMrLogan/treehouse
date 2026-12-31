@@ -110,7 +110,7 @@
 
         <!-- Android itself keeps this running while Treehouse is in control of the device. -->
         <service
-            android:name=".BatteryService"
+            android:name=".UserModeService"
             android:exported="false"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <intent-filter>
