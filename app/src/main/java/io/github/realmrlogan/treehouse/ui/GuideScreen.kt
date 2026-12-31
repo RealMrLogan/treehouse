@@ -30,7 +30,7 @@ class Guide(
 /** A page of the first setup: what to do on the left, and an example or a command on the right, or below on a narrow screen. */
 @SuppressLint("ViewConstructor") // Never created from a layout file.
 class GuideScreen(context: Context, guide: Guide) : ScrollView(context) {
-    private val isRoomy = resources.configuration.screenWidthDp >= 840
+    private val isRoomy = isWide && resources.configuration.screenWidthDp >= 840
     private val textSize = if (isPhone) 17f else 20f
 
     private val warning = words("", textSize, Colors.AMBER, 500).apply {

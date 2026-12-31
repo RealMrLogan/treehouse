@@ -13,7 +13,7 @@ adb shell locksettings set-disabled true
 adb shell svc power stayon true
 adb shell wm size 1200x1920
 adb shell wm density 224
-adb install "$current"
+adb install -t "$current"
 become_owner
 open
 enter_pin
@@ -21,7 +21,7 @@ tap "Enter the new PIN again" # Waits for the second question.
 enter_pin
 expect_lock LOCKED "after choosing a PIN"
 
-adb install -r "$new"
+adb install -r -t "$new"
 expect_lock LOCKED "after the update"
 open
 tap Admin

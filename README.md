@@ -27,13 +27,16 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
 
 ## Set up a device
 
-You need a computer with `adb`, USB debugging on, and no accounts on the device. Download the APK file from the
+You need no accounts on the device and, best of all, a computer with `adb` and USB debugging on. Download the APK file from the
 [latest release](https://github.com/RealMrLogan/treehouse/releases/latest), then:
 
 ```sh
 adb install treehouse-*.apk
 adb shell dpm set-device-owner io.github.realmrlogan.treehouse/.AdminReceiver
 ```
+
+Without a computer, tap "No computer?" on Treehouse's first screen instead. It connects to Android's own wireless debugging on
+the same device, asks for the pairing code in a notification, runs that command itself and switches wireless debugging off.
 
 Open Treehouse and choose an admin PIN. The device locks right after that. To choose the apps, tap Admin and enter the PIN.
 
@@ -70,8 +73,9 @@ A new category needs nothing more than its name.
 
 `rules` holds what Treehouse decides: PINs, updates, the store's search, the look and the order of the home screen. It
 is plain Kotlin and knows nothing of Android. `device` controls Android: the lock, the apps and installing. `data`
-stores and downloads. `ui` draws. `MainActivity` picks the screen, `AdminPages` does so behind the PIN, and
-`TreehouseApp` creates and connects the parts. A test fails if a layer uses one that it should not know.
+stores and downloads. `ui` draws. `MainActivity` picks the screen, `AdminPages` does so behind the PIN and `SetupPages`
+before the first one, and `TreehouseApp` creates and connects the parts. A test fails if a layer uses one that it should
+not know.
 
 The fonts are under the SIL Open Font License. Their licenses are in `app/src/main/assets/licenses` and in every APK file.
 

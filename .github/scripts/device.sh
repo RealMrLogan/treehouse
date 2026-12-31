@@ -4,7 +4,7 @@
 app=io.github.realmrlogan.treehouse
 pin=2468
 
-fail() { echo "::error::$1"; exit 1; }
+fail() { echo "::error::$1"; adb logcat -d -b crash | tail -40; exit 1; }
 screen() { adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true; adb shell cat /data/local/tmp/screen.xml 2>/dev/null || true; }
 
 # Prints the middle of the button or text $1
@@ -16,6 +16,7 @@ find_text() {
 
 tap() {
   local at
+  echo "Tap '$1'"
   for _ in $(seq 30); do
     at=$(find_text "$1" || true)
     if [ -n "$at" ]; then
@@ -26,6 +27,8 @@ tap() {
     sleep 1
   done
   picture failure
+  echo "On the screen instead:"
+  screen | grep -oE ' (text|content-desc)="[^"]+"' || true
   fail "'$1' is not on the screen"
 }
 
