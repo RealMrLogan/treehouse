@@ -4,4 +4,10 @@
         <item name="android:colorAccent">#1C5A78</item>
         <item name="android:windowBackground">#0E1A26</item>
     </style>
+
+    <!-- A card over whatever app is open -->
+    <style name="Theme.Treehouse.Card">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">#99000000</item>
+    </style>
 </resources>

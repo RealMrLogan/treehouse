@@ -23,6 +23,29 @@ expect_lock LOCKED "after the update"
 open
 tap Admin
 enter_pin
+tap "Search all apps"
+adb shell input text cloc # Not the whole name, or the next tap would find the search itself.
+tap Clock
+tap "Back to user mode"
+
+# The battery gets low in an approved app.
+tap Clock
+expect_front deskclock "after opening it"
+adb shell dumpsys battery unplug
+adb shell dumpsys battery set level 15
+expect_front BatteryActivity "at 15%"
+picture battery-low
+tap OK
+expect_front deskclock "after the battery warning"
+adb shell dumpsys battery set level 5
+expect_front BatteryActivity "at 5%"
+expect_front deskclock "once the battery warning closed by itself"
+adb shell dumpsys battery reset
+expect_lock LOCKED "after the battery warnings"
+
+open
+tap Admin
+enter_pin
 tap Device
 tap "Exit user mode"
 expect_lock NONE "after leaving with the PIN"

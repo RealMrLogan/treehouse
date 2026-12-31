@@ -9,7 +9,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.os.BatteryManager
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -18,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.realmrlogan.treehouse.R
+import io.github.realmrlogan.treehouse.device.Battery
 import io.github.realmrlogan.treehouse.device.Connection
 
 /** The Wi-Fi, the battery and the way to the admin settings. Lock mode hides Android's own status bar. */
@@ -78,15 +78,13 @@ class StatusRow(context: Context, typeface: Typeface, admin: () -> Unit) : Linea
     }
 
     private fun showBattery(state: Intent) {
-        val scale = state.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-        val level = state.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / scale
-        val charging = state.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-        battery.level = level
-        percent.text = context.getString(if (charging) R.string.battery_charging else R.string.battery, level)
+        val now = Battery(state)
+        battery.level = now.level
+        percent.text = context.getString(if (now.isCharging) R.string.battery_charging else R.string.battery, now.level)
     }
 }
 
-private class BatteryView(context: Context) : View(context) {
+class BatteryView(context: Context) : View(context) {
     private val outline = smooth().apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
