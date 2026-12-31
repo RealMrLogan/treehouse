@@ -10,6 +10,7 @@ import io.github.realmrlogan.treehouse.device.Apps
 import io.github.realmrlogan.treehouse.device.DeviceClock
 import io.github.realmrlogan.treehouse.device.Installer
 import io.github.realmrlogan.treehouse.device.Lock
+import io.github.realmrlogan.treehouse.device.SelfSetup
 import io.github.realmrlogan.treehouse.device.SoundAndScreen
 import io.github.realmrlogan.treehouse.rules.PinGate
 
@@ -28,6 +29,7 @@ class TreehouseApp : Application() {
             apps,
         )
     }
+    val selfSetup by lazy { SelfSetup(this, lock) }
     val sound by lazy { SoundAndScreen(this, admin) }
     val userMode by lazy { UserMode(settings, lock, sound) { SelfUpdateJob.schedule(this) } }
     val apps by lazy { Apps(this) }

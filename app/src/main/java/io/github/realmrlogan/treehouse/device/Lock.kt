@@ -21,7 +21,10 @@ class Lock(
     val isOwner get() = policy.isDeviceOwnerApp(context.packageName)
 
     /** The command an admin runs once on a computer. */
-    val setupCommand get() = "adb shell dpm set-device-owner ${admin.flattenToShortString()}"
+    val setupCommand get() = "adb shell $ownerCommand"
+
+    /** The same, as the device itself has to run it. */
+    val ownerCommand get() = "dpm set-device-owner ${admin.flattenToShortString()}"
 
     /** Prepares user mode. The activity then starts it with startLockTask. */
     fun turnOn(approved: Set<String>) {

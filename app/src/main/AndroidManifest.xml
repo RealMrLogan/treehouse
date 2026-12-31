@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- For the setup without a computer: finding this device's own wireless debugging, and asking for its code. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- To find the normal launcher, the apps an admin can approve, and the settings, which cannot be approved. -->
     <queries>
         <intent>
@@ -88,6 +93,11 @@
             android:name=".SelfUpdateJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".SetupService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <!-- Only a computer with authorized USB debugging holds DUMP. No app can ask for it. -->
         <receiver

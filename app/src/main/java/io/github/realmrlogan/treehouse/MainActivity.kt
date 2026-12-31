@@ -20,7 +20,6 @@ import io.github.realmrlogan.treehouse.ui.IconShaper
 import io.github.realmrlogan.treehouse.ui.Icons
 import io.github.realmrlogan.treehouse.ui.IdleTimer
 import io.github.realmrlogan.treehouse.ui.PinPages
-import io.github.realmrlogan.treehouse.ui.SetupScreen
 import io.github.realmrlogan.treehouse.ui.StoreDownloads
 import io.github.realmrlogan.treehouse.ui.StoreScreen
 import io.github.realmrlogan.treehouse.ui.StoreState
@@ -45,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var wallpaper: Wallpaper
     private lateinit var downloads: StoreDownloads
     private val pin by lazy { PinPages(this, treehouse.gate, wallpaper, background, ::show) }
+    private val setup by lazy { SetupPages(this, treehouse, ::showSetupPage, ready = ::startFirstPin) }
     private val admin: AdminPages by lazy { AdminPages(this, treehouse, pin, icons, background, network, adminHost) }
 
     /** What the home screen showed last. It is there again at once, while the apps are read anew. */
@@ -117,6 +117,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         adminTimer.stop()
+        setup.stop()
         background.shutdown()
         network.shutdown()
         downloads.close()
@@ -132,13 +133,20 @@ class MainActivity : Activity() {
     }
 
     private fun showFirstScreen(): Unit = when {
-        !lock.isOwner -> showSetup()
+        !lock.isOwner -> setup.show()
         // Never lock the device before there is a PIN to unlock it.
         !treehouse.gate.hasPin -> pin.choose { enterUserMode() }
         settings.userMode -> showHome()
         // After an exit, the Home button passes through here on its way to the normal launcher.
         intent.hasCategory(Intent.CATEGORY_HOME) -> openNormalLauncher()
         else -> pin.ask(cancel = ::leave) { admin.show() }
+    }
+
+    /** Treehouse is in control of the device now. */
+    private fun startFirstPin() {
+        setup.stop()
+        SetupService.cancel(this)
+        showFirstScreen()
     }
 
     private fun enterUserMode() {
@@ -163,10 +171,15 @@ class MainActivity : Activity() {
         lock.openNormalLauncher()
     }
 
-    private fun showSetup() {
-        val screen = SetupScreen(this, lock.setupCommand) { lock.isOwner.also { if (it) showFirstScreen() } }
-        show(screen, back = ::finish)
-        onTurn = ::showSetup
+    private fun showSetupPage(page: View, back: () -> Unit) {
+        show(page, back)
+        onTurn = setup::show
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(request, permissions, results)
+        // Empty when the question was interrupted, such as by turning the device.
+        if (results.isNotEmpty()) setup.permissionsAnswered()
     }
 
     private fun showHome() {

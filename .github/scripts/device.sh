@@ -1,0 +1,63 @@
+# What the checks on a device share: reading the screen, tapping, and waiting for the lock.
+# shellcheck shell=bash
+
+app=io.github.realmrlogan.treehouse
+pin=2468
+
+fail() { echo "::error::$1"; exit 1; }
+screen() { adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true; adb shell cat /data/local/tmp/screen.xml 2>/dev/null || true; }
+
+# Prints the middle of the button or text $1
+find_text() {
+  screen | grep -oE '<node [^>]*>' | grep -iE " text=\"$1\"" | head -1 |
+    sed -E 's/.* bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' |
+    awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
+}
+
+tap() {
+  local at
+  for _ in $(seq 30); do
+    at=$(find_text "$1" || true)
+    if [ -n "$at" ]; then
+      # shellcheck disable=SC2086 # Two numbers.
+      adb shell input tap $at
+      return
+    fi
+    sleep 1
+  done
+  picture failure
+  fail "'$1' is not on the screen"
+}
+
+picture() { mkdir -p screens; adb exec-out screencap -p > "screens/$1.png" || true; }
+
+enter_pin() {
+  tap "${pin:0:1}"
+  for ((i = 1; i < ${#pin}; i++)); do tap "${pin:$i:1}"; done
+  tap OK
+}
+
+expect_lock() {
+  for _ in $(seq 60); do
+    adb shell dumpsys activity activities | grep "mLockTaskModeState=$1" > /dev/null && return
+    sleep 1
+  done
+  fail "Expected lock mode $1: $2"
+}
+
+open() { adb shell am start -W -n $app/.MainActivity > /dev/null; }
+
+wait_for_boot() {
+  timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+  adb shell input keyevent KEYCODE_WAKEUP
+}
+
+# Just after its first start, Android says that there are accounts until it has finished loading them.
+become_owner() {
+  for _ in $(seq 12); do
+    adb shell dpm set-device-owner $app/.AdminReceiver && return
+    sleep 10
+  done
+  adb shell dumpsys account | head -20
+  fail "Android refused to make Treehouse the device owner"
+}
