@@ -11,7 +11,10 @@ class StoreShelvesTest {
     private val chess = app("Chess", "Games")
     private val ludo = app("Ludo", "Games")
     private val atlas = app("Atlas", "Learning")
-    private val shelves = StoreShelves(listOf(atlas, chess, ludo), isMine = { it == ludo }, isNew = { it == chess })
+    private val shelves = shelves(hasUpdate = { false })
+
+    private fun shelves(hasUpdate: (StoreApp) -> Boolean) =
+        StoreShelves(listOf(atlas, chess, ludo), isMine = { it == ludo }, isNew = { it == chess }, hasUpdate)
 
     @Test
     fun `a category needs nothing but an app`() = assertEquals(
@@ -37,9 +40,25 @@ class StoreShelvesTest {
             ),
             shelves.shelves(limit = 1),
         )
-        assertTrue(StoreShelves(emptyList(), { false }, { false }).shelves(6).isEmpty())
+        assertTrue(StoreShelves(emptyList(), { false }, { false }, { false }).shelves(6).isEmpty())
     }
 
     @Test
     fun `a search looks in every category`() = assertEquals(listOf(atlas), shelves.search(" atl "))
+
+    @Test
+    fun `updates come first, and only while there are any`() {
+        val waiting = shelves(hasUpdate = { it == ludo })
+        assertEquals(listOf(StorePlace.Browse, StorePlace.Updates, StorePlace.Mine), waiting.places.take(3))
+        assertEquals(StoreShelves.Shelf(StorePlace.Updates, listOf(ludo)), waiting.shelves(limit = 1).first())
+        assertTrue(StorePlace.Updates !in shelves.places)
+    }
+
+    @Test
+    fun `an updated app stays in its place until the store is opened again`() {
+        var installed = 1
+        val waiting = shelves(hasUpdate = { it == ludo && installed < 2 })
+        installed = 2
+        assertEquals(listOf(ludo), waiting.at(StorePlace.Updates))
+    }
 }

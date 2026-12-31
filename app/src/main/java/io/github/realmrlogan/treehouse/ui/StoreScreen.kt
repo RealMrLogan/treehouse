@@ -32,7 +32,7 @@ class StoreScreen(
     accent: Accent,
     icons: Icons,
     private val state: (StoreApp, isOnline: Boolean) -> StoreState,
-    private val act: (StoreApp) -> Unit,
+    private val act: (StoreApp, StoreState) -> Unit,
     back: () -> Unit,
 ) : LinearLayout(context) {
     private val accentColor = accent.color
@@ -62,8 +62,10 @@ class StoreScreen(
         minHeight = dp(44)
         gravity = Gravity.CENTER_VERTICAL
     }
+    private val headUpdateAll = updateAll()
     private val notice = text(textSize + 1, 400).apply { setTextColor(Colors.QUIET_TEXT) }
 
+    private var browseUpdateAll: View? = null
     private val tiles = mutableListOf<StoreCard>()
     private val newTile = { StoreTile(context, icons, accentColor, act).also(tiles::add) }
     private val browse = LinearLayout(context).apply {
@@ -158,7 +160,11 @@ class StoreScreen(
             })
         }
         addView(offline, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = gap })
-        addView(head, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = gap })
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(head, LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(headUpdateAll, WRAP_CONTENT, dp(48))
+        }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = gap })
         addView(notice)
         addView(browseScroll, LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = gap })
         addView(list, LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
@@ -200,7 +206,22 @@ class StoreScreen(
         offline.visibility = if (isOnline) GONE else VISIBLE
         tiles.forEach { it.refresh(::stateOf) }
         rows.notifyDataSetChanged()
+        val isWaiting = waitingUpdates().isNotEmpty()
+        headUpdateAll.visibility = if (isWaiting && head.visibility == VISIBLE && isAtUpdates()) VISIBLE else GONE
+        browseUpdateAll?.visibility = if (isWaiting) VISIBLE else GONE
     }
+
+    private fun isAtUpdates() = place == StorePlace.Updates && search.text.isBlank()
+
+    /** Leaves out what is already on its way, and everything while there is no connection. */
+    private fun waitingUpdates() = shelves?.updates.orEmpty()
+        .map { it to stateOf(it) }
+        .filter { (_, state) -> state == StoreState.Update || state == StoreState.Failed }
+
+    private fun updateAll() =
+        pill(context.getString(R.string.store_update_all), textSize - 1, Colors.ON_ACCENT, rounded(accentColor, dp(24))) {
+            waitingUpdates().forEach { (app, state) -> act(app, state) }
+        }
 
     private fun stateOf(app: StoreApp) = state(app, isOnline)
 
@@ -264,6 +285,7 @@ class StoreScreen(
     private fun fillBrowse(shelves: List<StoreShelves.Shelf>) {
         browse.removeAllViews()
         tiles.clear()
+        browseUpdateAll = null
         shelves.forEach { shelf ->
             browse.addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -279,6 +301,11 @@ class StoreScreen(
                     setPadding(dp(8), 0, dp(4), 0)
                     setOnClickListener { go(shelf.place) }
                 }, WRAP_CONTENT, dp(48))
+                if (shelf.place == StorePlace.Updates) {
+                    browseUpdateAll = updateAll().also {
+                        addView(it, LayoutParams(WRAP_CONTENT, dp(48)).apply { marginStart = dp(12) })
+                    }
+                }
             })
             browse.addView(LinearLayout(context).apply {
                 setPadding(0, dp(8), 0, dp(if (isPhone) 14 else 20))
@@ -292,6 +319,7 @@ class StoreScreen(
 
     private fun title(place: StorePlace) = when (place) {
         StorePlace.Browse -> context.getString(R.string.store_browse)
+        StorePlace.Updates -> context.getString(R.string.store_updates)
         StorePlace.Mine -> context.getString(R.string.store_mine)
         StorePlace.All -> context.getString(R.string.store_all_apps)
         StorePlace.New -> context.getString(R.string.store_new)

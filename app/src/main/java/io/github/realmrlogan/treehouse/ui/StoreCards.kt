@@ -21,6 +21,9 @@ import io.github.realmrlogan.treehouse.rules.StoreApp
 /** What a user can do with a store app right now. */
 sealed interface StoreState {
     data object Get : StoreState
+
+    /** It is installed, and there is a newer version. */
+    data object Update : StoreState
     data object Offline : StoreState
     data object Failed : StoreState
 
@@ -35,7 +38,7 @@ abstract class StoreCard(
     context: Context,
     private val icons: Icons,
     private val accent: Int,
-    private val act: (StoreApp) -> Unit,
+    private val act: (StoreApp, StoreState) -> Unit,
 ) : LinearLayout(context) {
     protected val icon = ProgressIcon(context, accent)
     protected val name = TextView(context).apply {
@@ -59,7 +62,6 @@ abstract class StoreCard(
             this.app = app
             name.text = app.name
             details(app)
-            button.setOnClickListener { act(app) }
             icons.load(icon, app, icon::setImageDrawable)
         }
         show(state)
@@ -73,6 +75,7 @@ abstract class StoreCard(
         icon.busy = state as? StoreState.Busy
         val label = when (state) {
             StoreState.Get -> context.getString(R.string.store_get)
+            StoreState.Update -> context.getString(R.string.store_update)
             StoreState.Offline -> context.getString(R.string.store_offline)
             StoreState.Failed -> context.getString(R.string.store_failed)
             StoreState.Open -> context.getString(R.string.store_open)
@@ -80,8 +83,9 @@ abstract class StoreCard(
                 state.percent?.let { context.getString(R.string.percent, it) } ?: context.getString(R.string.store_waiting)
         }
         button.text = label
+        button.setOnClickListener { app?.let { act(it, state) } }
         button.contentDescription = "$label ${name.text}"
-        val inviting = state == StoreState.Get || state == StoreState.Failed
+        val inviting = state == StoreState.Get || state == StoreState.Update || state == StoreState.Failed
         button.setTextColor(if (inviting) Colors.ON_ACCENT else Color.WHITE)
         val color = if (inviting) accent else if (state is StoreState.Busy) Color.TRANSPARENT else Colors.QUIET_BUTTON
         button.background = rounded(color, dp(24))
@@ -91,7 +95,7 @@ abstract class StoreCard(
 
 /** In a row of the start page: everything below the icon. */
 @SuppressLint("ViewConstructor")
-class StoreTile(context: Context, icons: Icons, accent: Int, act: (StoreApp) -> Unit) : StoreCard(context, icons, accent, act) {
+class StoreTile(context: Context, icons: Icons, accent: Int, act: (StoreApp, StoreState) -> Unit) : StoreCard(context, icons, accent, act) {
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -109,7 +113,7 @@ class StoreTile(context: Context, icons: Icons, accent: Int, act: (StoreApp) -> 
 
 /** In a list: everything beside the icon. */
 @SuppressLint("ViewConstructor")
-class StoreRow(context: Context, icons: Icons, accent: Int, act: (StoreApp) -> Unit) : StoreCard(context, icons, accent, act) {
+class StoreRow(context: Context, icons: Icons, accent: Int, act: (StoreApp, StoreState) -> Unit) : StoreCard(context, icons, accent, act) {
     private val category = TextView(context).apply {
         setTextColor(Colors.QUIET_TEXT)
         typeface = context.typeface(Font.CLEAN, 400)

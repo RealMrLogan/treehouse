@@ -19,7 +19,8 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
   accepts only newer versions of approved apps.
 - Users can download apps from the Store page without the PIN, but only those an admin ticked. It offers apps from
   [F-Droid](https://f-droid.org), GitHub releases and [Toybox](https://github.com/RealMrLogan/toybox) by category, checks
-  every download against the catalog, and keeps the installed ones up to date while nobody uses the device.
+  every download against the catalog, and keeps the installed ones up to date while nobody uses the device. Users can
+  also update an app there themselves, or all of them at once.
 - Treehouse updates itself from its [releases](https://github.com/RealMrLogan/treehouse/releases) while nobody uses the
   device, or when an admin taps "Check now".
 - Admins choose the apps one by one or a whole category at once, limit the volume, set the brightness, open Android's Wi-Fi

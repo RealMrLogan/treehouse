@@ -12,6 +12,7 @@ import io.github.realmrlogan.treehouse.rules.HomeLayout
 import io.github.realmrlogan.treehouse.rules.Look
 import io.github.realmrlogan.treehouse.rules.StoreApp
 import io.github.realmrlogan.treehouse.rules.StoreShelves
+import io.github.realmrlogan.treehouse.rules.mayUpdate
 import io.github.realmrlogan.treehouse.ui.AdminTab
 import io.github.realmrlogan.treehouse.ui.CustomizeScreen
 import io.github.realmrlogan.treehouse.ui.HomeItem
@@ -254,7 +255,7 @@ class MainActivity : Activity() {
     }
 
     private fun showStore() {
-        val screen = StoreScreen(this, settings.look.accent, icons, ::storeState, ::getOrOpen, back = ::showHome)
+        val screen = StoreScreen(this, settings.look.accent, icons, ::storeState, ::act, back = ::showHome)
         show(screen, back = ::showHome)
         onTurn = ::showStore
         onStoreChange = screen::refresh
@@ -265,6 +266,7 @@ class MainActivity : Activity() {
                         all.filter { it.packageName in settings.approved },
                         isMine = { isInstalled(it) || downloads.state(it.packageName) != null },
                         isNew = { settings.isNewlyApproved(it.packageName) && !isInstalled(it) },
+                        hasUpdate = ::hasUpdate,
                     )
                 },
             )
@@ -273,17 +275,21 @@ class MainActivity : Activity() {
 
     private fun isInstalled(app: StoreApp) = treehouse.installer.installedVersion(app.packageName) != null
 
-    private fun getOrOpen(app: StoreApp) =
-        if (isInstalled(app)) treehouse.apps.open(app.packageName) else downloads.start(app)
+    private fun hasUpdate(app: StoreApp) =
+        mayUpdate(app.packageName, app.version, treehouse.installer.installedVersion(app.packageName), settings.approved)
+
+    private fun act(app: StoreApp, state: StoreState) =
+        if (state == StoreState.Open) treehouse.apps.open(app.packageName) else downloads.start(app)
 
     private fun storeState(app: StoreApp, isOnline: Boolean) = when (val state = downloads.state(app.packageName)) {
         StoreDownloads.State.Waiting -> StoreState.Busy(null)
         is StoreDownloads.State.Downloading -> StoreState.Busy(state.percent)
         StoreDownloads.State.Installing -> StoreState.Busy(100)
         else -> when {
-            isInstalled(app) -> StoreState.Open
+            isInstalled(app) && !(isOnline && hasUpdate(app)) -> StoreState.Open
             !isOnline -> StoreState.Offline
             state == StoreDownloads.State.Failed -> StoreState.Failed
+            isInstalled(app) -> StoreState.Update
             else -> StoreState.Get
         }
     }
