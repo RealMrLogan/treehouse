@@ -4,7 +4,7 @@
 app=io.github.realmrlogan.treehouse
 pin=2468
 
-fail() { echo "::error::$1"; adb logcat -d -b crash | tail -40; exit 1; }
+fail() { echo "::error::$1"; adb logcat -d -b crash | tail -40; adb logcat -d -b events | grep "wm_.*treehouse" | tail -40; exit 1; }
 screen() { adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&1 || true; adb shell cat /data/local/tmp/screen.xml 2>/dev/null || true; }
 
 # Prints the middle of the button or text $1

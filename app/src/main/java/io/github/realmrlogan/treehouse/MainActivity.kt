@@ -103,6 +103,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Only now: Android can start with an old press of the Home button before it delivers the tap on Treehouse's icon.
+        if (isPassingThrough) return openNormalLauncher()
         // Android refuses to lock an activity that is not in front, so this waits until now.
         if (userMode.isWanted) startUserMode()
     }
@@ -138,6 +140,10 @@ class MainActivity : Activity() {
         setContentView(screen)
     }
 
+    /** After an exit, the Home button passes through here on its way to the normal launcher. */
+    private val isPassingThrough get() =
+        lock.isOwner && treehouse.gate.hasPin && !settings.userMode && intent.hasCategory(Intent.CATEGORY_HOME)
+
     private fun showFirstScreen(): Unit = when {
         !lock.isOwner -> setup.show()
         // Never lock the device before there is a PIN to unlock it.
@@ -146,8 +152,7 @@ class MainActivity : Activity() {
             enterUserMode()
         }
         settings.userMode -> showHome()
-        // After an exit, the Home button passes through here on its way to the normal launcher.
-        intent.hasCategory(Intent.CATEGORY_HOME) -> openNormalLauncher()
+        isPassingThrough -> show(View(this)) {}
         else -> pin.ask(cancel = ::leave) { admin.show() }
     }
 
