@@ -43,6 +43,13 @@ expect_front deskclock "once the battery warning closed by itself"
 adb shell dumpsys battery reset
 expect_lock LOCKED "after the battery warnings"
 
+# The normal launcher is still open from before the setup, and must not be what a crash leads to.
+open
+expect_front MainActivity "before the crash"
+crash
+expect_lock LOCKED "after Treehouse crashed"
+expect_front MainActivity "after Treehouse crashed"
+
 open
 tap Admin
 enter_pin

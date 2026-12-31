@@ -32,6 +32,7 @@ prepare_device
 adb shell settings put system notification_cooldown_enabled 0
 adb install -t "$1"
 open
+sleep 5 # Android can still be busy with the new screen size, and a tap would get lost.
 tap "No computer."
 picture pairing-checks
 tap Start
