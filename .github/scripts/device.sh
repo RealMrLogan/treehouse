@@ -9,7 +9,7 @@ screen() { adb shell uiautomator dump /data/local/tmp/screen.xml > /dev/null 2>&
 
 # Prints the middle of the button or text $1
 find_text() {
-  screen | grep -oE '<node [^>]*>' | grep -iE " text=\"$1\"" | head -1 |
+  screen | grep -oE '<node [^>]*>' | grep -iE " (text|content-desc)=\"$1\"" | head -1 |
     sed -E 's/.* bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' |
     awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
 }
