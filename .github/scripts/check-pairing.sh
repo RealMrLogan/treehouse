@@ -62,9 +62,7 @@ adb shell cmd statusbar collapse
 open
 tap "That didn.t work"
 picture failed
-tap "Try again"
-sleep 2
-tap "Wireless debugging"
+tap "Try again" # Android is still on the page for wireless debugging.
 tap "Pair device with pairing code"
 pairing_code
 answer "$code"

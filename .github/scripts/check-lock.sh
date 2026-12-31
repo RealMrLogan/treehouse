@@ -38,6 +38,7 @@ tap Device
 picture device
 tap "Exit user mode"
 expect_lock NONE "after leaving with the PIN again"
+adb shell wm dismiss-keyguard # Android's own lock screen is back after the restart.
 open
 tap "Admin PIN" # Treehouse has to stay open, although the Home button started it.
 enter_pin
