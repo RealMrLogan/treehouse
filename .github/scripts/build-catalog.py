@@ -3,6 +3,8 @@
 
     build-catalog.py catalog/apps.json index.json [previous-index.json]
 
+Icons that no website offers go into the folder `icons`: a picture from catalog/icons, or else the one inside the APK.
+
 A source that does not answer fails the whole run, so the last good catalog stays online. A single app that cannot be
 offered is only reported. Needs a JDK to check F-Droid's signature, and `aapt2` from ANDROID_HOME for GitHub apps.
 """
@@ -23,6 +25,7 @@ FDROID_CERTIFICATE = "43238D512C1E5EB2D6569F4A3AFBF5523418B82E0A3ED1552770ABB9A9
 SDK = 37
 OLDEST_TARGET = 24  # Android refuses to install apps made for older versions.
 ABI = "arm64-v8a"
+ICONS = "https://github.com/RealMrLogan/treehouse/releases/download/catalog/"
 
 
 def fetch(address, token=None):
@@ -94,11 +97,10 @@ def fdroid_index():
 
 def badging(apk):
     """Package name and version code of an APK."""
-    tools = sorted(glob.glob(os.path.join(os.environ["ANDROID_HOME"], "build-tools/*/aapt2")))
     with tempfile.NamedTemporaryFile(suffix=".apk") as file:
         file.write(apk)
         file.flush()
-        about = run(tools[-1], "dump", "badging", file.name).decode()
+        about = aapt2("badging", file.name)
     package, version = re.match(r"package: name='([^']+)' versionCode='(\d+)'", about).groups()
     return package, int(version)
 
@@ -127,6 +129,60 @@ def github_app(wanted, previous, token):
     if package != wanted["package"]:
         return None
     return entry | {"versionCode": version, "sha256": hashlib.sha256(apk).hexdigest(), "size": len(apk)}
+
+
+def aapt2(what, apk):
+    tools = sorted(glob.glob(os.path.join(os.environ["ANDROID_HOME"], "build-tools/*/aapt2")))
+    return run(tools[-1], "dump", what, apk).decode(errors="replace")
+
+
+def largest_picture(badging, resources):
+    """The path of an app's sharpest icon inside its APK, or None if Android draws it from shapes."""
+    icon = re.search(r"^application: .*?icon='([^']+)'", badging, re.MULTILINE)
+    if icon is None:
+        return None
+    blocks = re.split(r"\n(?=\s*resource 0x)", resources)
+    block = next((b for b in blocks if f"(file) {icon[1]} " in b), "")
+    pictures = re.findall(r"\((\w*)\) \(file\) (\S+\.(?:png|webp)) ", block)
+    sizes = ["ldpi", "", "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]
+    return max((p for p in pictures if p[0] in sizes), key=lambda p: sizes.index(p[0]), default=(None, None))[1]
+
+
+def picture_inside(address):
+    """The icon inside the APK at [address]."""
+    with tempfile.NamedTemporaryFile(suffix=".apk") as file:
+        file.write(fetch(address))
+        file.flush()
+        path = largest_picture(aapt2("badging", file.name), aapt2("resources", file.name))
+        return path and run("unzip", "-p", file.name, path)
+
+
+def add_icon(app, previous, own, folder):
+    """Fills in a missing icon. Its name changes with the picture, because devices keep what they have loaded."""
+    old = previous.get(app["packageName"], {})
+    picture = os.path.join(own, app["packageName"] + ".png")
+    if os.path.exists(picture):
+        with open(picture, "rb") as file:
+            icon = file.read()
+    elif app["icon"]:
+        return
+    elif old.get("icon") and old["apk"] == app["apk"]:
+        app["icon"] = old["icon"]
+        return
+    else:
+        try:
+            icon = picture_inside(app["apk"])
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"::warning::{app['packageName']} has no readable icon: {error}")
+            return
+    if not icon:
+        print(f"::warning::{app['packageName']} has no icon. Add a picture to catalog/icons.")
+        return
+    name = f"{app['packageName']}_{hashlib.sha256(icon).hexdigest()[:12]}.png"
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, name), "wb") as file:
+        file.write(icon)
+    app["icon"] = ICONS + name
 
 
 def catalog_apps(wanted):
@@ -176,6 +232,8 @@ def main():
         with open(sys.argv[3], encoding="utf-8") as file:
             previous = {a["packageName"]: a for a in json.load(file)["apps"]}
     index = build(wanted, previous, os.environ.get("GH_TOKEN"))
+    for app in index["apps"]:
+        add_icon(app, previous, os.path.join(os.path.dirname(sys.argv[1]), "icons"), "icons")
     with open(sys.argv[2], "w", encoding="utf-8") as file:
         json.dump(index, file, ensure_ascii=False, indent=1)
     print(f"{len(index['apps'])} apps in {len({a['category'] for a in index['apps']})} categories")

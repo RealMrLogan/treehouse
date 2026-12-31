@@ -64,6 +64,9 @@ twice a day, and devices pick that up by themselves. To add an app:
 - **From a GitHub project's releases:** add an entry to `github` with `repo`, `package`, `name`, `category` and, if you like,
   `summary` and `icon`. If a release has more than one APK file, `file` is a pattern for the right name.
 
+Icons come from F-Droid's listing or from inside the APK file. If the build warns that an app has none, add a square PNG
+picture named after its package to `catalog/icons`.
+
 A new category needs nothing more than its name.
 
 ## The code
