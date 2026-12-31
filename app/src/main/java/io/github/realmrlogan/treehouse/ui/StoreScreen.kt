@@ -59,7 +59,7 @@ class StoreScreen(
     }
     private val head = text(if (isPhone) 21f else 25f, 600).apply {
         isAccessibilityHeading = true
-        minHeight = dp(44)
+        minHeight = dp(48)
         gravity = Gravity.CENTER_VERTICAL
     }
     private val headUpdateAll = updateAll()
