@@ -65,6 +65,21 @@ enter_pin() {
   tap OK
 }
 
+# Opens admin mode. Just after a restart the home screen changes by itself, such as when the Wi-Fi connects, so a change
+# alone does not show that the tap on Admin arrived.
+enter_admin() {
+  for _ in 1 2 3; do
+    tap Admin
+    for _ in 1 2 3 4 5; do
+      [ -z "$(find_text "Admin PIN" "$(screen)" || true)" ] || { enter_pin; return; }
+      sleep 1
+    done
+    echo "::warning::The tap on 'Admin' got lost"
+  done
+  picture failure
+  fail "'Admin' does not ask for the PIN"
+}
+
 # Makes Treehouse crash for real. "am crash" does nothing to an app in control of the device.
 crash() {
   local before after

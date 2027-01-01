@@ -21,8 +21,7 @@ expect_lock LOCKED "after choosing a PIN"
 adb install -r -t "$new"
 expect_lock LOCKED "after the update"
 open
-tap Admin
-enter_pin
+enter_admin
 tap "Search all apps"
 adb shell input text cloc # Not the whole name, or the next tap would find the search itself.
 tap_once Clock
@@ -51,8 +50,7 @@ expect_lock LOCKED "after Treehouse crashed"
 expect_front MainActivity "after Treehouse crashed"
 
 open
-tap Admin
-enter_pin
+enter_admin
 tap Device
 tap_once "Exit user mode"
 expect_lock NONE "after leaving with the PIN"
@@ -63,8 +61,7 @@ sleep 5
 wait_for_boot
 expect_lock LOCKED "after a restart"
 
-tap Admin
-enter_pin
+enter_admin
 tap Device
 picture device
 tap_once "Exit user mode"
