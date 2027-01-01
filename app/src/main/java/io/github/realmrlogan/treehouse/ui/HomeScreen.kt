@@ -34,6 +34,9 @@ class HomeScreen(
     interface Actions {
         fun open(id: String)
         fun admin()
+
+        /** The controls to show above the home screen. */
+        fun brightness(): View?
         fun moved(layout: HomeLayout)
     }
 
@@ -41,6 +44,7 @@ class HomeScreen(
     private object NoActions : Actions {
         override fun open(id: String) = Unit
         override fun admin() = Unit
+        override fun brightness() = null
         override fun moved(layout: HomeLayout) = Unit
     }
 
@@ -95,7 +99,10 @@ class HomeScreen(
         visibility = INVISIBLE
     }
     private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-    private val status = StatusRow(context, context.typeface(look.font, 500), actions::admin)
+    private val status = StatusRow(context, context.typeface(look.font, 500), ::toggleBrightness, actions::admin)
+
+    /** Above everything else, and under a finger that taps beside the controls. */
+    private var brightness: View? = null
 
     init {
         val clock = HomeClock(context, look, if (isShort) .7f else 1f)
@@ -120,6 +127,34 @@ class HomeScreen(
             topMargin = dp(if (isPhone) 14 else 24)
             marginEnd = dp(if (isPhone) 14 else 32)
         })
+    }
+
+    private fun toggleBrightness() {
+        if (brightness != null) return closeBrightness()
+        val controls = actions.brightness() ?: return
+        val panel = FrameLayout(context).apply {
+            background = rounded(Colors.PANEL, dp(28))
+            val side = dp(if (isPhone) 20 else 28)
+            setPadding(side, dp(20), side, dp(16))
+            // Taps between the controls stay here.
+            isClickable = true
+            addView(controls, MATCH_PARENT, WRAP_CONTENT)
+        }
+        val margin = dp(if (isPhone) 14 else 32)
+        val room = resources.displayMetrics.widthPixels - 2 * margin
+        brightness = FrameLayout(context).apply {
+            setOnClickListener { closeBrightness() }
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            addView(panel, LayoutParams(dp(420).coerceAtMost(room), WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+                topMargin = status.bottom + status.translationY.toInt() + dp(12)
+                marginEnd = margin - status.translationX.toInt()
+            })
+        }.also { addView(it, MATCH_PARENT, MATCH_PARENT) }
+    }
+
+    fun closeBrightness() {
+        brightness?.let(::removeView)
+        brightness = null
     }
 
     /** What the user chose, as far as the icons fit. A phone on its side has room for two more. */

@@ -12,6 +12,8 @@ It is built for the Fire HD 10 (2023) with LineageOS 24 (Android 17), and has no
 - Users see a home screen with a wallpaper, a clock, the Wi-Fi, the battery, a dock and pages of the apps an admin ticked.
   Holding an app moves it.
 - Users can change the look under Customize: wallpaper, colors, font, icons, clock and dock.
+- Users can set the brightness from the sun at the top of the home screen, or leave it to auto brightness on a device with a
+  light sensor.
 - Settings, notifications, recents, safe mode, factory reset from the settings, new users and uninstalling are blocked. An
   approved app cannot open one that is not.
 - When the battery falls to 15% and again to 5%, a chime and a "Time to charge" message appear over any app.

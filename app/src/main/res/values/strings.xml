@@ -143,7 +143,9 @@
     <string name="admin_volume">Loudest volume</string>
     <string name="admin_volume_note">If a user turns it up past this, Treehouse turns it back down. A short louder moment is possible. Alarms are not limited.</string>
     <string name="admin_brightness">Screen brightness</string>
-    <string name="admin_brightness_note">Changes as you drag, so you can see it on this screen.</string>
+    <string name="admin_brightness_note">Changes as you drag, so you can see it on this screen. Users can change it too.</string>
+    <string name="brightness">Brightness</string>
+    <string name="brightness_auto">Auto brightness</string>
     <string name="wifi">Wi-Fi</string>
     <string name="wifi_note">Opens Android’s Wi-Fi settings, then comes back here.</string>
     <string name="wifi_open">Open Wi-Fi</string>

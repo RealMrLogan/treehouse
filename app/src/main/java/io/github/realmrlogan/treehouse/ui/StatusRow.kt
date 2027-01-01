@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,9 +21,9 @@ import io.github.realmrlogan.treehouse.R
 import io.github.realmrlogan.treehouse.device.Battery
 import io.github.realmrlogan.treehouse.device.Connection
 
-/** The Wi-Fi, the battery and the way to the admin settings. Lock mode hides Android's own status bar. */
+/** The Wi-Fi, the battery, the brightness and the way to the admin settings. Lock mode hides Android's own status bar. */
 @SuppressLint("ViewConstructor") // Never created from a layout file.
-class StatusRow(context: Context, typeface: Typeface, admin: () -> Unit) : LinearLayout(context) {
+class StatusRow(context: Context, typeface: Typeface, brightness: () -> Unit, admin: () -> Unit) : LinearLayout(context) {
     private val textSize = if (isPhone) 15f else 20f
     private val wifi = ImageView(context)
     private val battery = BatteryView(context)
@@ -42,6 +43,13 @@ class StatusRow(context: Context, typeface: Typeface, admin: () -> Unit) : Linea
         addView(wifi)
         addView(battery, LayoutParams(dp(34), dp(18)).apply { marginStart = dp(if (isPhone) 14 else 22) })
         addView(percent, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
+        addView(ImageButton(context).apply {
+            setImageResource(R.drawable.sun)
+            contentDescription = context.getString(R.string.brightness)
+            background = rounded(Colors.SHADE, dp(24))
+            stateListAnimator = null
+            setOnClickListener { brightness() }
+        }, LayoutParams(dp(48), dp(48)).apply { marginStart = dp(if (isPhone) 12 else 22) })
         addView(Button(context).apply {
             setText(R.string.admin)
             isAllCaps = false
@@ -56,7 +64,7 @@ class StatusRow(context: Context, typeface: Typeface, admin: () -> Unit) : Linea
             compoundDrawablePadding = dp(10)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.padlock, 0, 0, 0)
             setOnClickListener { admin() }
-        }, LayoutParams(WRAP_CONTENT, dp(48)).apply { marginStart = dp(if (isPhone) 14 else 22) })
+        }, LayoutParams(WRAP_CONTENT, dp(48)).apply { marginStart = dp(if (isPhone) 8 else 12) })
         showWifi(false)
     }
 
