@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
@@ -14,6 +15,9 @@ import io.github.realmrlogan.treehouse.rules.StoreApp
 import io.github.realmrlogan.treehouse.rules.StoreShelves
 import io.github.realmrlogan.treehouse.rules.mayUpdate
 import io.github.realmrlogan.treehouse.ui.AdminTab
+import io.github.realmrlogan.treehouse.ui.BrightnessControls
+import io.github.realmrlogan.treehouse.ui.Colors
+import io.github.realmrlogan.treehouse.ui.ControlColors
 import io.github.realmrlogan.treehouse.ui.CustomizeScreen
 import io.github.realmrlogan.treehouse.ui.HomeItem
 import io.github.realmrlogan.treehouse.ui.HomeScreen
@@ -206,11 +210,17 @@ class MainActivity : Activity() {
 
             override fun admin() = pin.ask(cancel = ::showHome) { admin.show() }
 
+            override fun brightness(): View {
+                val accent = settings.look.accent.color
+                val colors = ControlColors(Color.WHITE, accent, Colors.QUIET_BUTTON)
+                return BrightnessControls(this@MainActivity, R.string.brightness, treehouse.sound, colors)
+            }
+
             override fun moved(layout: HomeLayout) {
                 settings.layout = layout
             }
         })
-        show(screen) {}
+        show(screen, back = screen::closeBrightness)
         onTurn = ::showHome
         // Lock mode leaves this bar empty.
         window.insetsController?.hide(WindowInsets.Type.statusBars())

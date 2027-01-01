@@ -105,15 +105,8 @@ class AdminPages(
         return treehouse.apps.installed().associateWith { BitmapDrawable(resources, shaper.app(it.icon)) }
     }
 
-    private fun soundAndScreen() = AdminSoundPage(
-        activity,
-        volume = AdminSoundPage.Slider(userMode.volumeLimit) { percent, isFinal ->
-            if (isFinal) userMode.volumeLimit = percent
-        },
-        brightness = AdminSoundPage.Slider(treehouse.sound.brightness) { percent, _ ->
-            treehouse.sound.brightness = percent
-        },
-    )
+    private fun soundAndScreen() =
+        AdminSoundPage(activity, userMode.volumeLimit, setVolume = { userMode.volumeLimit = it }, treehouse.sound)
 
     private val deviceActions = object : AdminDevicePage.Actions {
         override fun openWifi() = host.openWifi()
